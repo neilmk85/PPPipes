@@ -345,8 +345,8 @@ export default function CementBagsPage() {
       setEntries(prev => [created, ...prev])
       setShowAdd(false)
       toast.success('Entry added')
-    } catch {
-      toast.error('Failed to add entry')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Failed to add entry')
     }
   }
 
@@ -356,8 +356,8 @@ export default function CementBagsPage() {
       setEntries(prev => prev.map(e => e.id === editing!.id ? updated : e))
       setEditing(null)
       toast.success('Entry updated')
-    } catch {
-      toast.error('Failed to update entry')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Failed to update entry')
     }
   }
 

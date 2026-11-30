@@ -548,6 +548,7 @@ class _CementBagSheetState extends State<_CementBagSheet> {
   bool _submitting = false;
   bool _isDirty = false;
   String? _errQty;
+  String? _errSave;
 
   bool get _isEdit => widget.initial != null;
 
@@ -580,7 +581,7 @@ class _CementBagSheetState extends State<_CementBagSheet> {
     setState(() { _errQty = qty == null || qty <= 0 ? 'Enter a valid quantity' : null; });
     if (_errQty != null) return;
 
-    setState(() => _submitting = true);
+    setState(() { _submitting = true; _errSave = null; });
     try {
       await widget.onSubmit({
         'date': DateFormat('yyyy-MM-dd').format(_date),
@@ -588,8 +589,15 @@ class _CementBagSheetState extends State<_CementBagSheet> {
         'notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
       });
       if (mounted) Navigator.pop(context);
-    } catch (_) {
-      setState(() => _submitting = false);
+    } catch (e) {
+      final data = e is DioException ? e.response?.data : null;
+      final serverMsg = data is Map ? data['message']?.toString() : null;
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _errSave = serverMsg ?? 'Could not save the entry. Please try again.';
+        });
+      }
     }
   }
 
@@ -674,7 +682,7 @@ class _CementBagSheetState extends State<_CementBagSheet> {
                   controller: _qtyCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   style: const TextStyle(fontSize: 14),
-                  onChanged: (_) => setState(() { _errQty = null; _isDirty = true; }),
+                  onChanged: (_) => setState(() { _errQty = null; _errSave = null; _isDirty = true; }),
                   decoration: InputDecoration(
                     hintText: 'No. of bags used',
                     errorText: _errQty,
@@ -700,6 +708,12 @@ class _CementBagSheetState extends State<_CementBagSheet> {
                   ),
                 ),
                 const SizedBox(height: 20),
+
+                if (_errSave != null) ...[
+                  Text(_errSave!,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFDC2626))),
+                  const SizedBox(height: 10),
+                ],
 
                 SizedBox(
                   width: double.infinity,

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/nilesh/pos-backend/internal/util"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // BusinessHandler handles CRUD for all business-page models.
@@ -68,11 +70,53 @@ func adjustDieselInventory(tx *gorm.DB, delta float64) {
 const cementBagsProductID = 221
 
 // adjustCementBagInventory adds delta (negative = deduct) to the Cement Bags inventory.
-func adjustCementBagInventory(tx *gorm.DB, delta float64) {
-	tx.Exec(
+// A deduction larger than the stock on hand is refused unless the product allows
+// negative stock. Additions (delete, reduced quantity) are always applied.
+// Must run inside a transaction so the stock check and the update stay together.
+func adjustCementBagInventory(tx *gorm.DB, delta float64) error {
+	if delta < 0 {
+		if err := checkCementBagStock(tx, decimal.NewFromFloat(-delta).Round(2)); err != nil {
+			return err
+		}
+	}
+	return tx.Exec(
 		"UPDATE inventory SET quantity_on_hand = quantity_on_hand + ?, last_stock_update = NOW() WHERE product_id = ?",
 		delta, cementBagsProductID,
-	)
+	).Error
+}
+
+// checkCementBagStock honours the product's allow_negative_stock flag.
+// The stock rows are locked so two simultaneous entries cannot both pass.
+func checkCementBagStock(tx *gorm.DB, needed decimal.Decimal) error {
+	var product models.Product
+	if err := tx.Select("id", "allow_negative_stock").First(&product, cementBagsProductID).Error; err != nil {
+		return err
+	}
+	if product.AllowNegativeStock {
+		return nil
+	}
+	var stock []models.Inventory
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Select("id", "quantity_on_hand").
+		Where("product_id = ?", cementBagsProductID).
+		Find(&stock).Error; err != nil {
+		return err
+	}
+	// No stock record means nothing is available.
+	available := decimal.Zero
+	for i, s := range stock {
+		if i == 0 || s.QuantityOnHand.LessThan(available) {
+			available = s.QuantityOnHand
+		}
+	}
+	if needed.GreaterThan(available) {
+		return &util.BusinessException{
+			StatusCode: http.StatusBadRequest,
+			Message: fmt.Sprintf("Insufficient Cement Bags stock. Available: %s bags, needed: %s bags.",
+				available.String(), needed.String()),
+		}
+	}
+	return nil
 }
 
 func (h *BusinessHandler) ListCementBags(w http.ResponseWriter, r *http.Request) {
@@ -91,13 +135,21 @@ func (h *BusinessHandler) CreateCementBag(w http.ResponseWriter, r *http.Request
 		util.SendError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
+	if row.Quantity <= 0 {
+		util.SendError(w, http.StatusBadRequest, "Quantity must be greater than zero")
+		return
+	}
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
-		adjustCementBagInventory(tx, -row.Quantity)
-		return nil
+		return adjustCementBagInventory(tx, -row.Quantity)
 	}); err != nil {
+		var be *util.BusinessException
+		if errors.As(err, &be) {
+			handleError(w, be)
+			return
+		}
 		util.SendError(w, http.StatusInternalServerError, "Failed to create cement bag entry")
 		return
 	}
@@ -121,14 +173,22 @@ func (h *BusinessHandler) UpdateCementBag(w http.ResponseWriter, r *http.Request
 		return
 	}
 	old.ID = id
+	if old.Quantity <= 0 {
+		util.SendError(w, http.StatusBadRequest, "Quantity must be greater than zero")
+		return
+	}
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&old).Error; err != nil {
 			return err
 		}
 		// restore old qty then deduct new qty (net = new - old)
-		adjustCementBagInventory(tx, oldQty-old.Quantity)
-		return nil
+		return adjustCementBagInventory(tx, oldQty-old.Quantity)
 	}); err != nil {
+		var be *util.BusinessException
+		if errors.As(err, &be) {
+			handleError(w, be)
+			return
+		}
 		util.SendError(w, http.StatusInternalServerError, "Failed to update entry")
 		return
 	}
@@ -150,8 +210,7 @@ func (h *BusinessHandler) DeleteCementBag(w http.ResponseWriter, r *http.Request
 		if err := tx.Delete(&models.CementBag{}, id).Error; err != nil {
 			return err
 		}
-		adjustCementBagInventory(tx, row.Quantity)
-		return nil
+		return adjustCementBagInventory(tx, row.Quantity)
 	}); err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to delete entry")
 		return
