@@ -2532,7 +2532,7 @@ func (h *BusinessHandler) CreateConstruction(w http.ResponseWriter, r *http.Requ
 		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
-		return applyNamedDeltasTx(tx, constructionDeltas(row, -1), true)
+		return applyNamedDeltasTx(tx, constructionDeltas(row, -1), false)
 	})
 	if err != nil {
 		txError(w, err, "Failed to create construction entry")
@@ -2579,7 +2579,7 @@ func (h *BusinessHandler) UpdateConstruction(w http.ResponseWriter, r *http.Requ
 			return err
 		}
 		// Net effect of giving the old amounts back and taking the new ones.
-		return applyNamedDeltasTx(tx, mergeDeltas(constructionDeltas(old, +1), constructionDeltas(upd, -1)), true)
+		return applyNamedDeltasTx(tx, mergeDeltas(constructionDeltas(old, +1), constructionDeltas(upd, -1)), false)
 	})
 	if err != nil {
 		txError(w, err, "Failed to update construction entry")
@@ -2633,7 +2633,7 @@ func (h *BusinessHandler) DeleteConstruction(w http.ResponseWriter, r *http.Requ
 		if err := tx.Delete(&models.Construction{}, id).Error; err != nil {
 			return err
 		}
-		return applyNamedDeltasTx(tx, constructionDeltas(row, +1), true)
+		return applyNamedDeltasTx(tx, constructionDeltas(row, +1), false)
 	})
 	if err != nil {
 		txError(w, err, "Failed to delete construction entry")
