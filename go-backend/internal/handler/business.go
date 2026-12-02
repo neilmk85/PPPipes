@@ -58,11 +58,17 @@ func parseDieselLitres(v string) float64 {
 	return f
 }
 
-func adjustDieselInventory(tx *gorm.DB, delta float64) {
-	tx.Exec(
+func adjustDieselInventory(tx *gorm.DB, delta float64) error {
+	// Diesel used must be covered by the stock on hand.
+	if delta < 0 {
+		if err := requireStockTx(tx, "Diesel", -delta); err != nil {
+			return err
+		}
+	}
+	return tx.Exec(
 		"UPDATE inventory SET quantity_on_hand = quantity_on_hand + ?, last_stock_update = NOW() WHERE product_id = ?",
 		delta, dieselProductID,
-	)
+	).Error
 }
 
 // ─── Cement Bags ──────────────────────────────────────────────────────────────
@@ -242,11 +248,13 @@ func (h *BusinessHandler) CreateVehicle(w http.ResponseWriter, r *http.Request) 
 			return err
 		}
 		if diesel > 0 {
-			adjustDieselInventory(tx, -diesel)
+			if err := adjustDieselInventory(tx, -diesel); err != nil {
+				return err
+			}
 		}
 		return nil
 	}); err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to create vehicle entry")
+		txError(w, err, "Failed to create vehicle entry")
 		return
 	}
 	util.SendSuccess(w, "Vehicle entry created", row)
@@ -270,6 +278,7 @@ func (h *BusinessHandler) UpdateVehicle(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	row.ID = id
+	row.CreatedAt = old.CreatedAt
 	newDiesel := parseDieselLitres(row.CraneDiesel) + parseDieselLitres(row.JcbDiesel)
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&row).Error; err != nil {
@@ -277,11 +286,13 @@ func (h *BusinessHandler) UpdateVehicle(w http.ResponseWriter, r *http.Request) 
 		}
 		diff := newDiesel - oldDiesel
 		if diff != 0 {
-			adjustDieselInventory(tx, -diff)
+			if err := adjustDieselInventory(tx, -diff); err != nil {
+				return err
+			}
 		}
 		return nil
 	}); err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to update entry")
+		txError(w, err, "Failed to update entry")
 		return
 	}
 	util.SendSuccess(w, "Entry updated", row)
@@ -304,11 +315,13 @@ func (h *BusinessHandler) DeleteVehicle(w http.ResponseWriter, r *http.Request) 
 			return err
 		}
 		if diesel > 0 {
-			adjustDieselInventory(tx, diesel) // add back
+			if err := adjustDieselInventory(tx, diesel); err != nil {
+				return err
+			}
 		}
 		return nil
 	}); err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to delete entry")
+		txError(w, err, "Failed to delete entry")
 		return
 	}
 	util.SendSuccess(w, "Entry deleted", nil)
@@ -1032,11 +1045,13 @@ func (h *BusinessHandler) CreateDieselMaintenance(w http.ResponseWriter, r *http
 			return err
 		}
 		if qty > 0 {
-			adjustDieselInventory(tx, -qty)
+			if err := adjustDieselInventory(tx, -qty); err != nil {
+				return err
+			}
 		}
 		return nil
 	}); err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to create diesel maintenance entry")
+		txError(w, err, "Failed to create diesel maintenance entry")
 		return
 	}
 	util.SendSuccess(w, "Diesel maintenance entry created", row)
@@ -1060,17 +1075,20 @@ func (h *BusinessHandler) UpdateDieselMaintenance(w http.ResponseWriter, r *http
 		return
 	}
 	row.ID = id
+	row.CreatedAt = old.CreatedAt
 	newQty := parseDieselLitres(row.Quantity)
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&row).Error; err != nil {
 			return err
 		}
 		if diff := newQty - oldQty; diff != 0 {
-			adjustDieselInventory(tx, -diff)
+			if err := adjustDieselInventory(tx, -diff); err != nil {
+				return err
+			}
 		}
 		return nil
 	}); err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to update entry")
+		txError(w, err, "Failed to update entry")
 		return
 	}
 	util.SendSuccess(w, "Entry updated", row)
@@ -1093,11 +1111,13 @@ func (h *BusinessHandler) DeleteDieselMaintenance(w http.ResponseWriter, r *http
 			return err
 		}
 		if qty > 0 {
-			adjustDieselInventory(tx, qty) // add back
+			if err := adjustDieselInventory(tx, qty); err != nil {
+				return err
+			}
 		}
 		return nil
 	}); err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to delete entry")
+		txError(w, err, "Failed to delete entry")
 		return
 	}
 	util.SendSuccess(w, "Entry deleted", nil)

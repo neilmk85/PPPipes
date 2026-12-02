@@ -400,44 +400,57 @@ func (is *InventoryService) ShipTransfer(transferId int) (transfer *models.Stock
 		return nil, err
 	}
 
-	// Update transfer status
-	if err := is.db.Model(transfer).Update("status", models.TransferStatusInTransit).Error; err != nil {
-		return nil, err
-	}
-
-	// Deduct from source inventory and add to in_transit
-	var items []models.StockTransferItem
-	if err := is.db.Where("transfer_id = ?", transferId).Find(&items).Error; err != nil {
-		return nil, err
-	}
-
-	for _, item := range items {
-		inventory := &models.Inventory{}
-		query := is.db.Where("product_id = ? AND outlet_id = ?", item.ProductID, transfer.FromOutletID)
-		if item.VariantID != nil {
-			query = query.Where("variant_id = ?", *item.VariantID)
+	err = is.db.Transaction(func(tx *gorm.DB) error {
+		var items []models.StockTransferItem
+		if err := tx.Where("transfer_id = ?", transferId).Find(&items).Error; err != nil {
+			return err
 		}
 
-		if err := query.First(inventory).Error; err != nil && err != gorm.ErrRecordNotFound {
-			return nil, err
-		}
-
-		if inventory.ID > 0 {
-			newQOH := inventory.QuantityOnHand.Sub(item.RequestedQuantity)
-			newInTransit := inventory.QuantityInTransit.Add(item.RequestedQuantity)
-
-			if err := is.db.Model(inventory).Updates(map[string]interface{}{
-				"quantity_on_hand":   newQOH,
-				"quantity_in_transit": newInTransit,
-			}).Error; err != nil {
-				return nil, err
-			}
-
-			// Update shipped quantity
-			if err := is.db.Model(&item).Update("shipped_quantity", item.RequestedQuantity).Error; err != nil {
-				return nil, err
+		// The source outlet must hold everything being shipped.
+		for _, item := range items {
+			if err := requireStockByID(tx, item.ProductID, transfer.FromOutletID, item.RequestedQuantity); err != nil {
+				return err
 			}
 		}
+
+		// Update transfer status
+		if err := tx.Model(transfer).Update("status", models.TransferStatusInTransit).Error; err != nil {
+			return err
+		}
+
+		// Deduct from source inventory and add to in_transit
+		for _, item := range items {
+			inventory := &models.Inventory{}
+			query := tx.Where("product_id = ? AND outlet_id = ?", item.ProductID, transfer.FromOutletID)
+			if item.VariantID != nil {
+				query = query.Where("variant_id = ?", *item.VariantID)
+			}
+
+			if err := query.First(inventory).Error; err != nil && err != gorm.ErrRecordNotFound {
+				return err
+			}
+
+			if inventory.ID > 0 {
+				newQOH := inventory.QuantityOnHand.Sub(item.RequestedQuantity)
+				newInTransit := inventory.QuantityInTransit.Add(item.RequestedQuantity)
+
+				if err := tx.Model(inventory).Updates(map[string]interface{}{
+					"quantity_on_hand":    newQOH,
+					"quantity_in_transit": newInTransit,
+				}).Error; err != nil {
+					return err
+				}
+
+				// Update shipped quantity
+				if err := tx.Model(&item).Update("shipped_quantity", item.RequestedQuantity).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return transfer, is.db.Preload("Items").First(transfer, transferId).Error

@@ -633,12 +633,15 @@ func (s *ProductionEntryService) checkMaterialStock(tx *gorm.DB, entry *models.P
 			checkProductID, checkQty := resolveVirtualMaterial(tx, c.MaterialProductID, c.ConsumedQty)
 			var inv models.Inventory
 			if err := tx.Where("product_id = ? AND outlet_id = ?", checkProductID, order.OutletID).First(&inv).Error; err != nil {
-				continue // no record — will be caught later, allow through
+				inv = models.Inventory{} // no stock record means zero stock
 			}
 			// Convert inventory QOH to formula units if product is stored in a different unit (e.g. brass → kg)
 			var checkProd models.Product
 			effectiveQOH := inv.QuantityOnHand
 			if tx.First(&checkProd, checkProductID).Error == nil {
+				if checkProd.AllowNegativeStock {
+					continue
+				}
 				if checkProd.SaleUOM != nil && checkProd.UnitOfMeasure != *checkProd.SaleUOM && checkProd.SaleFactor.GreaterThan(decimal.Zero) {
 					effectiveQOH = inv.QuantityOnHand.Mul(checkProd.SaleFactor)
 				}
@@ -684,7 +687,7 @@ func (s *ProductionEntryService) checkMaterialStock(tx *gorm.DB, entry *models.P
 		checkProductID, checkQty := resolveVirtualMaterial(tx, mat.MaterialProductID, consumedQty)
 		var inv models.Inventory
 		if err := tx.Where("product_id = ? AND outlet_id = ?", checkProductID, order.OutletID).First(&inv).Error; err != nil {
-			continue // no inventory record — allow through (deductInventory handles this)
+			inv = models.Inventory{} // no stock record means zero stock
 		}
 		var prod models.Product
 		name := fmt.Sprintf("product #%d", mat.MaterialProductID)
@@ -694,6 +697,9 @@ func (s *ProductionEntryService) checkMaterialStock(tx *gorm.DB, entry *models.P
 		}
 		var checkProd models.Product
 		tx.First(&checkProd, checkProductID)
+		if checkProd.AllowNegativeStock {
+			continue
+		}
 		// Convert inventory QOH to check units if they differ (e.g. brass → kg via sale_factor)
 		effectiveQOH := inv.QuantityOnHand
 		if checkProd.UnitOfMeasure != "" && checkProd.SaleUOM != nil && checkProd.UnitOfMeasure != *checkProd.SaleUOM && checkProd.SaleFactor.GreaterThan(decimal.Zero) {

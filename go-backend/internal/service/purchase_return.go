@@ -162,6 +162,10 @@ func (prs *PurchaseReturnService) Create(data map[string]interface{}) (*models.P
 		// Deduct inventory for all returned items
 		now := time.Now()
 		for _, item := range itemsData {
+			// The goods being returned must still be in stock.
+			if err := requireStockByID(tx, item.ProductID, outletId, item.ReturnedQuantity); err != nil {
+				return err
+			}
 			var inv models.Inventory
 			result := tx.Where("product_id = ? AND outlet_id = ?", item.ProductID, outletId).First(&inv)
 

@@ -554,6 +554,26 @@ func (pos *PurchaseOrderService) UpdateDirect(id int, data map[string]interface{
 	now := time.Now()
 
 	err := pos.db.Transaction(func(tx *gorm.DB) error {
+		// Remember stock before the edit so the result can be checked at the end.
+		var touched []int
+		for _, item := range order.Items {
+			if item.ProductID != nil {
+				touched = append(touched, *item.ProductID)
+			}
+		}
+		if itemsInterface, ok := data["items"]; ok {
+			if items, ok := itemsInterface.([]interface{}); ok {
+				for _, it := range items {
+					if m, ok := it.(map[string]interface{}); ok {
+						if pid, ok := m["productId"].(float64); ok {
+							touched = append(touched, int(pid))
+						}
+					}
+				}
+			}
+		}
+		stockBefore := snapshotStock(tx, order.OutletID, touched)
+
 		// 1. Reverse inventory for all existing items
 		for _, item := range order.Items {
 			tx.Model(&models.Inventory{}).
@@ -655,6 +675,9 @@ func (pos *PurchaseOrderService) UpdateDirect(id int, data map[string]interface{
 			order.Terms = &terms
 		}
 
+		if err := verifyNoNewNegative(tx, order.OutletID, stockBefore); err != nil {
+			return err
+		}
 		return tx.Save(order).Error
 	})
 
