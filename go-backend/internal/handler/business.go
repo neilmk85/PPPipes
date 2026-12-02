@@ -1505,11 +1505,15 @@ func (h *BusinessHandler) CreateCutting(w http.ResponseWriter, r *http.Request) 
 		util.SendError(w, http.StatusBadRequest, "Quantity must be greater than 0")
 		return
 	}
-	if err := h.db.Create(&row).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to create cutting entry")
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		return applyNamedDeltasTx(tx, cuttingDeltas(row.FromSheet, row.ToSheet, float64(row.Quantity), +1), false)
+	}); err != nil {
+		txError(w, err, "Failed to create cutting entry")
 		return
 	}
-	h.adjustCuttingInventory(row.FromSheet, row.ToSheet, float64(row.Quantity))
 	util.SendSuccess(w, "Cutting entry created", row)
 }
 
@@ -1530,13 +1534,19 @@ func (h *BusinessHandler) UpdateCutting(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	row.ID = id
-	if err := h.db.Save(&row).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to update entry")
+	row.CreatedAt = old.CreatedAt
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&row).Error; err != nil {
+			return err
+		}
+		// Reverse the old entry and apply the new one; only the net change has to be covered.
+		return applyNamedDeltasTx(tx, mergeDeltas(
+			cuttingDeltas(old.FromSheet, old.ToSheet, float64(old.Quantity), -1),
+			cuttingDeltas(row.FromSheet, row.ToSheet, float64(row.Quantity), +1)), false)
+	}); err != nil {
+		txError(w, err, "Failed to update entry")
 		return
 	}
-	// Reverse old adjustment, apply new
-	h.adjustCuttingInventory(old.FromSheet, old.ToSheet, -float64(old.Quantity))
-	h.adjustCuttingInventory(row.FromSheet, row.ToSheet, float64(row.Quantity))
 	util.SendSuccess(w, "Entry updated", row)
 }
 
@@ -1551,12 +1561,16 @@ func (h *BusinessHandler) DeleteCutting(w http.ResponseWriter, r *http.Request) 
 		util.SendError(w, http.StatusNotFound, "Entry not found")
 		return
 	}
-	if err := h.db.Delete(&models.BizCutting{}, id).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to delete entry")
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Delete(&models.BizCutting{}, id).Error; err != nil {
+			return err
+		}
+		// Reverse inventory: the cut sheets must still be in stock to be taken back out.
+		return applyNamedDeltasTx(tx, cuttingDeltas(row.FromSheet, row.ToSheet, float64(row.Quantity), -1), false)
+	}); err != nil {
+		txError(w, err, "Failed to delete entry")
 		return
 	}
-	// Reverse inventory
-	h.adjustCuttingInventory(row.FromSheet, row.ToSheet, -float64(row.Quantity))
 	util.SendSuccess(w, "Entry deleted", nil)
 }
 
@@ -2518,25 +2532,10 @@ func (h *BusinessHandler) CreateConstruction(w http.ResponseWriter, r *http.Requ
 		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
-		if row.CementKg > 0 && row.SiloType != "" {
-			h.adjustInventoryByName(tx, constructionSiloProduct(row.SiloType), -row.CementKg)
-		}
-		if row.CrushSandKg > 0 {
-			h.adjustInventoryByName(tx, "CRUSHED SAND", -row.CrushSandKg/5000)
-		}
-		if row.DustKg > 0 {
-			h.adjustInventoryByName(tx, "DUST", -row.DustKg/3000)
-		}
-		if row.Metal10mmKg > 0 {
-			h.adjustInventoryByName(tx, "10MM METAL", -row.Metal10mmKg/4900)
-		}
-		if row.Metal20mmKg > 0 {
-			h.adjustInventoryByName(tx, "20MM METAL", -row.Metal20mmKg/4750)
-		}
-		return nil
+		return applyNamedDeltasTx(tx, constructionDeltas(row, -1), true)
 	})
 	if err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to create construction entry")
+		txError(w, err, "Failed to create construction entry")
 		return
 	}
 	if row.CementKg > 0 && row.SiloType != "" {
@@ -2574,47 +2573,16 @@ func (h *BusinessHandler) UpdateConstruction(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	err = h.db.Transaction(func(tx *gorm.DB) error {
-		// Reverse old inventory deductions
-		if old.CementKg > 0 && old.SiloType != "" {
-			h.adjustInventoryByName(tx, constructionSiloProduct(old.SiloType), old.CementKg)
-		}
-		if old.CrushSandKg > 0 {
-			h.adjustInventoryByName(tx, "CRUSHED SAND", old.CrushSandKg/5000)
-		}
-		if old.DustKg > 0 {
-			h.adjustInventoryByName(tx, "DUST", old.DustKg/3000)
-		}
-		if old.Metal10mmKg > 0 {
-			h.adjustInventoryByName(tx, "10MM METAL", old.Metal10mmKg/4900)
-		}
-		if old.Metal20mmKg > 0 {
-			h.adjustInventoryByName(tx, "20MM METAL", old.Metal20mmKg/4750)
-		}
-		// Apply new values
 		upd.ID = id
+		upd.CreatedAt = old.CreatedAt
 		if err := tx.Save(&upd).Error; err != nil {
 			return err
 		}
-		// Apply new inventory deductions
-		if upd.CementKg > 0 && upd.SiloType != "" {
-			h.adjustInventoryByName(tx, constructionSiloProduct(upd.SiloType), -upd.CementKg)
-		}
-		if upd.CrushSandKg > 0 {
-			h.adjustInventoryByName(tx, "CRUSHED SAND", -upd.CrushSandKg/5000)
-		}
-		if upd.DustKg > 0 {
-			h.adjustInventoryByName(tx, "DUST", -upd.DustKg/3000)
-		}
-		if upd.Metal10mmKg > 0 {
-			h.adjustInventoryByName(tx, "10MM METAL", -upd.Metal10mmKg/4900)
-		}
-		if upd.Metal20mmKg > 0 {
-			h.adjustInventoryByName(tx, "20MM METAL", -upd.Metal20mmKg/4750)
-		}
-		return nil
+		// Net effect of giving the old amounts back and taking the new ones.
+		return applyNamedDeltasTx(tx, mergeDeltas(constructionDeltas(old, +1), constructionDeltas(upd, -1)), true)
 	})
 	if err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to update construction entry")
+		txError(w, err, "Failed to update construction entry")
 		return
 	}
 	if old.CementKg > 0 && old.SiloType != "" {
@@ -2665,26 +2633,10 @@ func (h *BusinessHandler) DeleteConstruction(w http.ResponseWriter, r *http.Requ
 		if err := tx.Delete(&models.Construction{}, id).Error; err != nil {
 			return err
 		}
-		// Restore inventory
-		if row.CementKg > 0 && row.SiloType != "" {
-			h.adjustInventoryByName(tx, constructionSiloProduct(row.SiloType), row.CementKg)
-		}
-		if row.CrushSandKg > 0 {
-			h.adjustInventoryByName(tx, "CRUSHED SAND", row.CrushSandKg/5000)
-		}
-		if row.DustKg > 0 {
-			h.adjustInventoryByName(tx, "DUST", row.DustKg/3000)
-		}
-		if row.Metal10mmKg > 0 {
-			h.adjustInventoryByName(tx, "10MM METAL", row.Metal10mmKg/4900)
-		}
-		if row.Metal20mmKg > 0 {
-			h.adjustInventoryByName(tx, "20MM METAL", row.Metal20mmKg/4750)
-		}
-		return nil
+		return applyNamedDeltasTx(tx, constructionDeltas(row, +1), true)
 	})
 	if err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to delete construction entry")
+		txError(w, err, "Failed to delete construction entry")
 		return
 	}
 	if row.CementKg > 0 && row.SiloType != "" {
