@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Store, Users, Receipt, Percent, Plus, Pencil, Trash2, X, Loader2, Shield, Lock, Check, AlertCircle, ShieldCheck, Edit2, Building2, Phone, Mail, MapPin, FileText, Hash, MessageSquare, MessageCircle, Eye, EyeOff, Zap, Send, LayoutTemplate, Palette, Image, AlignLeft, Type, Baseline, Settings as SettingsIcon, ArrowLeft, IndianRupee, Save, Wrench, CheckSquare, Square, UserPlus, FlaskConical, UserCheck, HardHat } from 'lucide-react'
+import { Store, Users, Receipt, Percent, Plus, Pencil, Trash2, X, Loader2, Shield, Lock, Check, AlertCircle, ShieldCheck, Edit2, Building2, Phone, Mail, MapPin, FileText, Hash, MessageSquare, MessageCircle, Eye, EyeOff, Zap, Send, LayoutTemplate, Palette, Image, AlignLeft, Type, Baseline, Settings as SettingsIcon, ArrowLeft, IndianRupee, Save, Wrench, CheckSquare, Square, UserPlus, FlaskConical, UserCheck, HardHat, RotateCcw } from 'lucide-react'
 import FormulasSettings from './FormulasSettings'
 import ReplacementSettings from './ReplacementSettings'
 import ContractorSettings from './ContractorSettings'
-import { tdsApi } from '@/services/api'
+import DemoSettings from './DemoSettings'
+import { tdsApi, demoApi } from '@/services/api'
 import toast from 'react-hot-toast'
 import { useQuery, useMutation, useQueryClient, useQueries } from '@tanstack/react-query'
 import { coatingRatesApi, type CoatingContractorRate, businessRateConfigApi } from '@/services/businessApi'
@@ -22,6 +23,7 @@ const tabs = [
   { key: 'tds',              label: 'TDS Sections',     icon: <Wrench size={13} />,         desc: 'Manage TDS sections and applicable rates (194C, 194J, etc.)' },
   { key: 'formulas',         label: 'Formulas',         icon: <FlaskConical size={13} />,   desc: 'View and edit pipe material formulas for 5.25m and 6.46m lengths' },
   { key: 'contractors',      label: 'Contractors',      icon: <HardHat size={13} />,        desc: 'Manage contractor master list and assign contractors to production processes' },
+  { key: 'demo',             label: 'Demo',             icon: <RotateCcw size={13} />,      desc: 'Reset this demo to a fresh copy of the current data', superAdminOnly: true, demoOnly: true },
   { key: 'replacement',      label: 'Replacement',      icon: <UserCheck size={13} />,      desc: 'Manage user replacement pairings and temporary credentials for leave coverage', superAdminOnly: true },
 ]
 
@@ -30,7 +32,14 @@ export default function SettingsPage() {
   const { hasRole } = useAuthStore()
   const isSuperAdmin = hasRole('SUPER_ADMIN')
 
-  const visibleTabs = tabs.filter(t => !t.superAdminOnly || isSuperAdmin)
+  // The Demo tab exists only on the demo installation (the server says so).
+  const { data: demoStatus } = useQuery({
+    queryKey: ['demo-status'],
+    queryFn: () => demoApi.status().then(r => r.data.data).catch(() => ({ enabled: false })),
+    staleTime: Infinity,
+  })
+  const isDemo = !!demoStatus?.enabled
+  const visibleTabs = tabs.filter(t => (!t.superAdminOnly || isSuperAdmin) && (!(t as any).demoOnly || isDemo))
   const [tab, setTab] = useState('outlet')
 
   const activeTab = visibleTabs.find(t => t.key === tab)
@@ -94,6 +103,7 @@ export default function SettingsPage() {
         {tab === 'formulas'         && <FormulasSettings />}
         {tab === 'contractors'      && <ContractorSettings />}
         {tab === 'replacement'      && <ReplacementSettings />}
+        {tab === 'demo' && isDemo   && <DemoSettings />}
       </div>
     </div>
   )

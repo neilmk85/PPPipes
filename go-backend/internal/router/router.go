@@ -191,6 +191,14 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 		middleware.Authenticate(db),
 	))
 
+	// ==================== DEMO (active only when DEMO_MODE=true) ====================
+	mux.HandleFunc("GET /api/demo/status", middleware.Chain(handler.DemoStatus, middleware.Authenticate(db)))
+	mux.HandleFunc("POST /api/demo/reset", middleware.Chain(
+		handler.DemoReset,
+		middleware.Authenticate(db),
+		middleware.RequireRole("SUPER_ADMIN", "ADMIN"),
+	))
+
 	// ==================== USERS / STAFF ====================
 	mux.HandleFunc("GET /api/users", middleware.Chain(
 		usersHandler.GetAll,

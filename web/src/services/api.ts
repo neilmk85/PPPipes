@@ -106,6 +106,12 @@ export const authApi = {
     api.post<ApiResponse<any>>('/auth/refresh', null, { params: { refreshToken } }),
 }
 
+// Demo installation only
+export const demoApi = {
+  status: () => api.get<ApiResponse<any>>('/demo/status'),
+  reset:  () => api.post<ApiResponse<any>>('/demo/reset'),
+}
+
 // Profile
 export const profileApi = {
   get:    ()           => api.get<ApiResponse<any>>('/users/me'),
