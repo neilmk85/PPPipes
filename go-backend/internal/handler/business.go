@@ -409,36 +409,42 @@ func (h *BusinessHandler) CreateSiloFill(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Validate: CEMENT stock must cover the fill quantity
-	availableKg, err := h.cementStockKg()
-	if err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to check cement availability")
-		return
-	}
-	fillKg := row.QuantityMT.InexactFloat64() * 1000
-	if fillKg > availableKg {
-		util.SendError(w, http.StatusBadRequest, fmt.Sprintf(
-			"Only %.2f MT of cement available — cannot fill %.2f MT",
-			availableKg/1000, row.QuantityMT.InexactFloat64(),
-		))
-		return
-	}
-
-	if err := h.db.Create(&row).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to create silo fill")
-		return
-	}
-	spinning, coating := siloFillKg(row)
-	h.adjustSiloInventory("CEMENT", -row.QuantityMT.InexactFloat64())
-	h.adjustSiloInventory("Silo CEMENT (CORE)", spinning)
-	h.adjustSiloInventory("Silo CEMENT (COATING)", coating)
 	mt := row.QuantityMT.InexactFloat64()
-	h.logMovement("CEMENT", -mt, "MT", siloLabel(row.SiloNumber)+" fill", "SILO_FILL", row.ID)
-	if spinning > 0 {
-		h.logMovement("Silo CEMENT (CORE)", spinning, "kg", siloLabel(row.SiloNumber)+" fill", "SILO_FILL", row.ID)
-	}
-	if coating > 0 {
-		h.logMovement("Silo CEMENT (COATING)", coating, "kg", siloLabel(row.SiloNumber)+" fill", "SILO_FILL", row.ID)
+	spinning, coating := siloFillKg(row)
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		// CEMENT stock must cover the fill quantity
+		if err := requireStockTx(tx, "CEMENT", mt); err != nil {
+			return err
+		}
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if err := adjustSiloInventoryTx(tx, "CEMENT", -mt); err != nil {
+			return err
+		}
+		if err := adjustSiloInventoryTx(tx, "Silo CEMENT (CORE)", spinning); err != nil {
+			return err
+		}
+		if err := adjustSiloInventoryTx(tx, "Silo CEMENT (COATING)", coating); err != nil {
+			return err
+		}
+		if err := logMovementTx(tx, "CEMENT", -mt, "MT", siloLabel(row.SiloNumber)+" fill", "SILO_FILL", row.ID); err != nil {
+			return err
+		}
+		if spinning > 0 {
+			if err := logMovementTx(tx, "Silo CEMENT (CORE)", spinning, "kg", siloLabel(row.SiloNumber)+" fill", "SILO_FILL", row.ID); err != nil {
+				return err
+			}
+		}
+		if coating > 0 {
+			if err := logMovementTx(tx, "Silo CEMENT (COATING)", coating, "kg", siloLabel(row.SiloNumber)+" fill", "SILO_FILL", row.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		txError(w, err, "Failed to create silo fill")
+		return
 	}
 	util.SendSuccess(w, "Silo fill created", row)
 }
@@ -460,24 +466,55 @@ func (h *BusinessHandler) UpdateSiloFill(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	row.ID = id
-	if err := h.db.Save(&row).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to update silo fill")
-		return
-	}
+	row.CreatedAt = old.CreatedAt
 	oldSpinning, oldCoating := siloFillKg(old)
 	newSpinning, newCoating := siloFillKg(row)
 	cementDelta := old.QuantityMT.InexactFloat64() - row.QuantityMT.InexactFloat64()
-	h.adjustSiloInventory("CEMENT", cementDelta)
-	h.adjustSiloInventory("Silo CEMENT (CORE)", newSpinning-oldSpinning)
-	h.adjustSiloInventory("Silo CEMENT (COATING)", newCoating-oldCoating)
-	if cementDelta != 0 {
-		h.logMovement("CEMENT", cementDelta, "MT", siloLabel(row.SiloNumber)+" fill updated", "SILO_FILL", row.ID)
-	}
-	if newSpinning-oldSpinning != 0 {
-		h.logMovement("Silo CEMENT (CORE)", newSpinning-oldSpinning, "kg", siloLabel(row.SiloNumber)+" fill updated", "SILO_FILL", row.ID)
-	}
-	if newCoating-oldCoating != 0 {
-		h.logMovement("Silo CEMENT (COATING)", newCoating-oldCoating, "kg", siloLabel(row.SiloNumber)+" fill updated", "SILO_FILL", row.ID)
+	coreDelta := newSpinning - oldSpinning
+	coatDelta := newCoating - oldCoating
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		// Any reduction of a stock (more cement taken from CEMENT, less cement in a silo) must be covered.
+		if err := requireStockTx(tx, "CEMENT", -cementDelta); err != nil {
+			return err
+		}
+		if err := requireStockTx(tx, "Silo CEMENT (CORE)", -coreDelta); err != nil {
+			return err
+		}
+		if err := requireStockTx(tx, "Silo CEMENT (COATING)", -coatDelta); err != nil {
+			return err
+		}
+		if err := tx.Save(&row).Error; err != nil {
+			return err
+		}
+		if err := adjustSiloInventoryTx(tx, "CEMENT", cementDelta); err != nil {
+			return err
+		}
+		if err := adjustSiloInventoryTx(tx, "Silo CEMENT (CORE)", coreDelta); err != nil {
+			return err
+		}
+		if err := adjustSiloInventoryTx(tx, "Silo CEMENT (COATING)", coatDelta); err != nil {
+			return err
+		}
+		label := siloLabel(row.SiloNumber) + " fill updated"
+		if cementDelta != 0 {
+			if err := logMovementTx(tx, "CEMENT", cementDelta, "MT", label, "SILO_FILL", row.ID); err != nil {
+				return err
+			}
+		}
+		if coreDelta != 0 {
+			if err := logMovementTx(tx, "Silo CEMENT (CORE)", coreDelta, "kg", label, "SILO_FILL", row.ID); err != nil {
+				return err
+			}
+		}
+		if coatDelta != 0 {
+			if err := logMovementTx(tx, "Silo CEMENT (COATING)", coatDelta, "kg", label, "SILO_FILL", row.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		txError(w, err, "Failed to update silo fill")
+		return
 	}
 	util.SendSuccess(w, "Silo fill updated", row)
 }
@@ -493,21 +530,46 @@ func (h *BusinessHandler) DeleteSiloFill(w http.ResponseWriter, r *http.Request)
 		util.SendError(w, http.StatusNotFound, "Entry not found")
 		return
 	}
-	if err := h.db.Delete(&models.SiloFill{}, id).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to delete silo fill")
-		return
-	}
 	spinning, coating := siloFillKg(row)
 	mt := row.QuantityMT.InexactFloat64()
-	h.adjustSiloInventory("CEMENT", mt)
-	h.adjustSiloInventory("Silo CEMENT (CORE)", -spinning)
-	h.adjustSiloInventory("Silo CEMENT (COATING)", -coating)
-	h.logMovement("CEMENT", mt, "MT", siloLabel(row.SiloNumber)+" fill deleted", "SILO_FILL", row.ID)
-	if spinning > 0 {
-		h.logMovement("Silo CEMENT (CORE)", -spinning, "kg", siloLabel(row.SiloNumber)+" fill deleted", "SILO_FILL", row.ID)
-	}
-	if coating > 0 {
-		h.logMovement("Silo CEMENT (COATING)", -coating, "kg", siloLabel(row.SiloNumber)+" fill deleted", "SILO_FILL", row.ID)
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		// Deleting a fill takes its cement back out of the silo, so the silo must still hold it.
+		if err := requireStockTx(tx, "Silo CEMENT (CORE)", spinning); err != nil {
+			return err
+		}
+		if err := requireStockTx(tx, "Silo CEMENT (COATING)", coating); err != nil {
+			return err
+		}
+		if err := tx.Delete(&models.SiloFill{}, id).Error; err != nil {
+			return err
+		}
+		if err := adjustSiloInventoryTx(tx, "CEMENT", mt); err != nil {
+			return err
+		}
+		if err := adjustSiloInventoryTx(tx, "Silo CEMENT (CORE)", -spinning); err != nil {
+			return err
+		}
+		if err := adjustSiloInventoryTx(tx, "Silo CEMENT (COATING)", -coating); err != nil {
+			return err
+		}
+		label := siloLabel(row.SiloNumber) + " fill deleted"
+		if err := logMovementTx(tx, "CEMENT", mt, "MT", label, "SILO_FILL", row.ID); err != nil {
+			return err
+		}
+		if spinning > 0 {
+			if err := logMovementTx(tx, "Silo CEMENT (CORE)", -spinning, "kg", label, "SILO_FILL", row.ID); err != nil {
+				return err
+			}
+		}
+		if coating > 0 {
+			if err := logMovementTx(tx, "Silo CEMENT (COATING)", -coating, "kg", label, "SILO_FILL", row.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		txError(w, err, "Failed to delete silo fill")
+		return
 	}
 	util.SendSuccess(w, "Silo fill deleted", nil)
 }
@@ -605,18 +667,38 @@ func (h *BusinessHandler) CreateSiloExtraction(w http.ResponseWriter, r *http.Re
 		util.SendError(w, http.StatusBadRequest, "At least one silo must have a positive quantity")
 		return
 	}
-	if err := h.db.Create(&row).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to create silo extraction")
-		return
-	}
 	coreKg := kg1 + kg2
-	if coreKg > 0 {
-		h.adjustSiloInventory("Silo CEMENT (CORE)", -coreKg)
-		h.logMovement("Silo CEMENT (CORE)", -coreKg, "kg", "Silo extraction", "SILO_EXTRACTION", row.ID)
-	}
-	if kg3 > 0 {
-		h.adjustSiloInventory("Silo CEMENT (COATING)", -kg3)
-		h.logMovement("Silo CEMENT (COATING)", -kg3, "kg", "Silo extraction", "SILO_EXTRACTION", row.ID)
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		// The silo must hold what is being taken out of it.
+		if err := requireStockTx(tx, "Silo CEMENT (CORE)", coreKg); err != nil {
+			return err
+		}
+		if err := requireStockTx(tx, "Silo CEMENT (COATING)", kg3); err != nil {
+			return err
+		}
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if coreKg > 0 {
+			if err := adjustSiloInventoryTx(tx, "Silo CEMENT (CORE)", -coreKg); err != nil {
+				return err
+			}
+			if err := logMovementTx(tx, "Silo CEMENT (CORE)", -coreKg, "kg", "Silo extraction", "SILO_EXTRACTION", row.ID); err != nil {
+				return err
+			}
+		}
+		if kg3 > 0 {
+			if err := adjustSiloInventoryTx(tx, "Silo CEMENT (COATING)", -kg3); err != nil {
+				return err
+			}
+			if err := logMovementTx(tx, "Silo CEMENT (COATING)", -kg3, "kg", "Silo extraction", "SILO_EXTRACTION", row.ID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		txError(w, err, "Failed to create silo extraction")
+		return
 	}
 	util.SendSuccess(w, "Silo extraction created", row)
 }

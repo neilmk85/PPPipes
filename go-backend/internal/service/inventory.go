@@ -8,6 +8,7 @@ import (
 	"github.com/nilesh/pos-backend/internal/util"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type InventoryService struct {
@@ -148,69 +149,96 @@ type AdjustStockDTO struct {
 
 // AdjustStock creates a stock adjustment and updates inventory
 func (is *InventoryService) AdjustStock(dto AdjustStockDTO) (adjustment *models.StockAdjustment, err error) {
-	// Get current inventory
-	inventory := &models.Inventory{}
-	query := is.db.Where("product_id = ? AND outlet_id = ?", dto.ProductID, dto.OutletID)
-	if dto.VariantID != nil {
-		query = query.Where("variant_id = ?", *dto.VariantID)
-	}
-
-	if err := query.First(inventory).Error; err != nil {
-		if err != gorm.ErrRecordNotFound {
-			return nil, err
+	err = is.db.Transaction(func(tx *gorm.DB) error {
+		// Get current inventory (row locked so two adjustments cannot race)
+		inventory := &models.Inventory{}
+		query := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("product_id = ? AND outlet_id = ?", dto.ProductID, dto.OutletID)
+		if dto.VariantID != nil {
+			query = query.Where("variant_id = ?", *dto.VariantID)
 		}
-		// Create new inventory record if not exists
-		inventory = &models.Inventory{
-			ProductID:      dto.ProductID,
-			VariantID:      dto.VariantID,
-			OutletID:       dto.OutletID,
-			QuantityOnHand: decimal.Zero,
+
+		if err := query.First(inventory).Error; err != nil {
+			if err != gorm.ErrRecordNotFound {
+				return err
+			}
+			// Create new inventory record if not exists
+			inventory = &models.Inventory{
+				ProductID:      dto.ProductID,
+				VariantID:      dto.VariantID,
+				OutletID:       dto.OutletID,
+				QuantityOnHand: decimal.Zero,
+			}
+			if err := tx.Create(inventory).Error; err != nil {
+				return err
+			}
 		}
-		if err := is.db.Create(inventory).Error; err != nil {
-			return nil, err
+
+		quantityBefore := inventory.QuantityOnHand
+		newQuantity := quantityBefore.Add(dto.Quantity)
+
+		// A reduction may not take stock below zero unless the product allows it.
+		if dto.Quantity.IsNegative() && newQuantity.IsNegative() {
+			var prod models.Product
+			if err := tx.Select("id", "name", "unit_of_measure", "allow_negative_stock").
+				First(&prod, dto.ProductID).Error; err != nil {
+				return err
+			}
+			if !prod.AllowNegativeStock {
+				available := quantityBefore
+				if available.IsNegative() {
+					available = decimal.Zero
+				}
+				return &util.BusinessException{
+					StatusCode: 400,
+					Status:     400,
+					Message: fmt.Sprintf("Insufficient stock for %s. Available: %s %s, needed: %s %s.",
+						prod.Name, available.String(), prod.UnitOfMeasure, dto.Quantity.Neg().String(), prod.UnitOfMeasure),
+				}
+			}
 		}
-	}
 
-	quantityBefore := inventory.QuantityOnHand
-	newQuantity := quantityBefore.Add(dto.Quantity)
+		// Create adjustment record
+		adjustment = &models.StockAdjustment{
+			ProductID:          dto.ProductID,
+			VariantID:          dto.VariantID,
+			OutletID:           dto.OutletID,
+			AdjustedByID:       dto.UserID,
+			QuantityBefore:     &quantityBefore,
+			AdjustmentQuantity: dto.Quantity,
+			QuantityAfter:      &newQuantity,
+			Reason:             models.AdjustmentReason(dto.Reason),
+			Notes:              dto.Notes,
+			CreatedBy:          dto.CreatedBy,
+		}
 
-	// Create adjustment record
-	adjustment = &models.StockAdjustment{
-		ProductID:          dto.ProductID,
-		VariantID:          dto.VariantID,
-		OutletID:           dto.OutletID,
-		AdjustedByID:       dto.UserID,
-		QuantityBefore:     &quantityBefore,
-		AdjustmentQuantity: dto.Quantity,
-		QuantityAfter:      &newQuantity,
-		Reason:             models.AdjustmentReason(dto.Reason),
-		Notes:              dto.Notes,
-		CreatedBy:          dto.CreatedBy,
-	}
+		if err := tx.Create(adjustment).Error; err != nil {
+			return err
+		}
 
-	if err := is.db.Create(adjustment).Error; err != nil {
+		// Preload product so the response (and activity log) includes the product name
+		tx.Preload("Product").First(adjustment, adjustment.ID)
+
+		// Update inventory
+		now := time.Now()
+		if err := tx.Model(inventory).Updates(map[string]interface{}{
+			"quantity_on_hand":  newQuantity,
+			"last_stock_update": now,
+			"updated_by":        dto.CreatedBy,
+		}).Error; err != nil {
+			return err
+		}
+
+		// Log inventory movement for the stock adjustment
+		if adjustment.Product != nil {
+			delta, _ := dto.Quantity.Float64()
+			logMovement(tx, adjustment.Product.Name, delta, adjustment.Product.UnitOfMeasure, "Stock adjustment: "+string(adjustment.Reason), "STOCK_ADJUSTMENT", uint(adjustment.ID))
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
-
-	// Preload product so the response (and activity log) includes the product name
-	is.db.Preload("Product").First(adjustment, adjustment.ID)
-
-	// Update inventory
-	now := time.Now()
-	if err := is.db.Model(inventory).Updates(map[string]interface{}{
-		"quantity_on_hand":  newQuantity,
-		"last_stock_update": now,
-		"updated_by":        dto.CreatedBy,
-	}).Error; err != nil {
-		return nil, err
-	}
-
-	// Log inventory movement for the stock adjustment
-	if adjustment.Product != nil {
-		delta, _ := dto.Quantity.Float64()
-		logMovement(is.db, adjustment.Product.Name, delta, adjustment.Product.UnitOfMeasure, "Stock adjustment: "+string(adjustment.Reason), "STOCK_ADJUSTMENT", uint(adjustment.ID))
-	}
-
 	return adjustment, nil
 }
 
