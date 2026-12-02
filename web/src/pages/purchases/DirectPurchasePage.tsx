@@ -113,7 +113,7 @@ export default function DirectPurchasePage() {
                 <input
                   value={searchInput}
                   onChange={e => setSearchInput(e.target.value)}
-                  placeholder="Search supplier or PO#..."
+                  placeholder="Search supplier, PO# or material..."
                   className="pl-8 pr-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white placeholder-violet-300 text-sm w-52 focus:outline-none focus:ring-2 focus:ring-white/30"
                 />
               </div>

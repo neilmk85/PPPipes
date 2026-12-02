@@ -41,8 +41,13 @@ func (pos *PurchaseOrderService) GetAll(page, size int, outletId *int, supplierI
 
 	if search != nil && *search != "" {
 		s := "%" + *search + "%"
+		// Match the PO number, the supplier, or any product / item description on the order.
 		query = query.Joins("JOIN suppliers ON suppliers.id = purchase_orders.supplier_id").
-			Where("purchase_orders.po_number LIKE ? OR suppliers.name LIKE ?", s, s)
+			Where("(purchase_orders.po_number LIKE ? OR suppliers.name LIKE ? OR EXISTS ("+
+				"SELECT 1 FROM purchase_order_items poi "+
+				"LEFT JOIN products pr ON pr.id = poi.product_id "+
+				"WHERE poi.purchase_order_id = purchase_orders.id "+
+				"AND (pr.name LIKE ? OR poi.description LIKE ?)))", s, s, s, s)
 	}
 
 	if isDirect != nil {
