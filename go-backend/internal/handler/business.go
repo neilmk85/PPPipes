@@ -58,17 +58,19 @@ func parseDieselLitres(v string) float64 {
 	return f
 }
 
-func adjustDieselInventory(tx *gorm.DB, delta float64) error {
+func adjustDieselInventory(tx *gorm.DB, delta float64, reason, refType string, refID uint) error {
 	// Diesel used must be covered by the stock on hand.
 	if delta < 0 {
 		if err := requireStockTx(tx, "Diesel", -delta); err != nil {
 			return err
 		}
 	}
-	return tx.Exec(
-		"UPDATE inventory SET quantity_on_hand = quantity_on_hand + ?, last_stock_update = NOW() WHERE product_id = ?",
-		delta, dieselProductID,
-	).Error
+	return service.TrackStock(tx, 1, []int{dieselProductID}, reason, refType, refID, func() error {
+		return tx.Exec(
+			"UPDATE inventory SET quantity_on_hand = quantity_on_hand + ?, last_stock_update = NOW() WHERE product_id = ?",
+			delta, dieselProductID,
+		).Error
+	})
 }
 
 // ─── Cement Bags ──────────────────────────────────────────────────────────────
@@ -79,16 +81,18 @@ const cementBagsProductID = 221
 // A deduction larger than the stock on hand is refused unless the product allows
 // negative stock. Additions (delete, reduced quantity) are always applied.
 // Must run inside a transaction so the stock check and the update stay together.
-func adjustCementBagInventory(tx *gorm.DB, delta float64) error {
+func adjustCementBagInventory(tx *gorm.DB, delta float64, reason string, refID uint) error {
 	if delta < 0 {
 		if err := checkCementBagStock(tx, decimal.NewFromFloat(-delta).Round(2)); err != nil {
 			return err
 		}
 	}
-	return tx.Exec(
-		"UPDATE inventory SET quantity_on_hand = quantity_on_hand + ?, last_stock_update = NOW() WHERE product_id = ?",
-		delta, cementBagsProductID,
-	).Error
+	return service.TrackStock(tx, 1, []int{cementBagsProductID}, reason, "CEMENT_BAGS", refID, func() error {
+		return tx.Exec(
+			"UPDATE inventory SET quantity_on_hand = quantity_on_hand + ?, last_stock_update = NOW() WHERE product_id = ?",
+			delta, cementBagsProductID,
+		).Error
+	})
 }
 
 // checkCementBagStock honours the product's allow_negative_stock flag.
@@ -149,7 +153,7 @@ func (h *BusinessHandler) CreateCementBag(w http.ResponseWriter, r *http.Request
 		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
-		return adjustCementBagInventory(tx, -row.Quantity)
+		return adjustCementBagInventory(tx, -row.Quantity, "Cement bags used", uint(row.ID))
 	}); err != nil {
 		var be *util.BusinessException
 		if errors.As(err, &be) {
@@ -188,7 +192,7 @@ func (h *BusinessHandler) UpdateCementBag(w http.ResponseWriter, r *http.Request
 			return err
 		}
 		// restore old qty then deduct new qty (net = new - old)
-		return adjustCementBagInventory(tx, oldQty-old.Quantity)
+		return adjustCementBagInventory(tx, oldQty-old.Quantity, "Cement bag entry updated", uint(old.ID))
 	}); err != nil {
 		var be *util.BusinessException
 		if errors.As(err, &be) {
@@ -216,7 +220,7 @@ func (h *BusinessHandler) DeleteCementBag(w http.ResponseWriter, r *http.Request
 		if err := tx.Delete(&models.CementBag{}, id).Error; err != nil {
 			return err
 		}
-		return adjustCementBagInventory(tx, row.Quantity)
+		return adjustCementBagInventory(tx, row.Quantity, "Cement bag entry deleted", uint(row.ID))
 	}); err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to delete entry")
 		return
@@ -248,7 +252,7 @@ func (h *BusinessHandler) CreateVehicle(w http.ResponseWriter, r *http.Request) 
 			return err
 		}
 		if diesel > 0 {
-			if err := adjustDieselInventory(tx, -diesel); err != nil {
+			if err := adjustDieselInventory(tx, -diesel, "Vehicle diesel", "VEHICLE", uint(row.ID)); err != nil {
 				return err
 			}
 		}
@@ -286,7 +290,7 @@ func (h *BusinessHandler) UpdateVehicle(w http.ResponseWriter, r *http.Request) 
 		}
 		diff := newDiesel - oldDiesel
 		if diff != 0 {
-			if err := adjustDieselInventory(tx, -diff); err != nil {
+			if err := adjustDieselInventory(tx, -diff, "Vehicle entry updated", "VEHICLE", uint(row.ID)); err != nil {
 				return err
 			}
 		}
@@ -315,7 +319,7 @@ func (h *BusinessHandler) DeleteVehicle(w http.ResponseWriter, r *http.Request) 
 			return err
 		}
 		if diesel > 0 {
-			if err := adjustDieselInventory(tx, diesel); err != nil {
+			if err := adjustDieselInventory(tx, diesel, "Vehicle entry deleted", "VEHICLE", uint(row.ID)); err != nil {
 				return err
 			}
 		}
@@ -1045,7 +1049,7 @@ func (h *BusinessHandler) CreateDieselMaintenance(w http.ResponseWriter, r *http
 			return err
 		}
 		if qty > 0 {
-			if err := adjustDieselInventory(tx, -qty); err != nil {
+			if err := adjustDieselInventory(tx, -qty, "Diesel used", "DIESEL", uint(row.ID)); err != nil {
 				return err
 			}
 		}
@@ -1082,7 +1086,7 @@ func (h *BusinessHandler) UpdateDieselMaintenance(w http.ResponseWriter, r *http
 			return err
 		}
 		if diff := newQty - oldQty; diff != 0 {
-			if err := adjustDieselInventory(tx, -diff); err != nil {
+			if err := adjustDieselInventory(tx, -diff, "Diesel entry updated", "DIESEL", uint(row.ID)); err != nil {
 				return err
 			}
 		}
@@ -1111,7 +1115,7 @@ func (h *BusinessHandler) DeleteDieselMaintenance(w http.ResponseWriter, r *http
 			return err
 		}
 		if qty > 0 {
-			if err := adjustDieselInventory(tx, qty); err != nil {
+			if err := adjustDieselInventory(tx, qty, "Diesel entry deleted", "DIESEL", uint(row.ID)); err != nil {
 				return err
 			}
 		}
@@ -1161,16 +1165,16 @@ func (h *BusinessHandler) CreateStoreRoomMaterial(w http.ResponseWriter, r *http
 			return err
 		}
 		if row.ProductID != nil {
-			adjustInventoryByProductID(tx, *row.ProductID, -parseStoreQty(row.Quantity))
+			return service.TrackStock(tx, 1, []int{int(*row.ProductID)}, "Store issue", "STORE_ISSUE", uint(row.ID), func() error {
+				adjustInventoryByProductID(tx, *row.ProductID, -parseStoreQty(row.Quantity))
+				return nil
+			})
 		}
 		return nil
 	})
 	if err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to create store room material entry")
 		return
-	}
-	if row.ProductID != nil && row.ItemName != "" {
-		h.logMovement(row.ItemName, -parseStoreQty(row.Quantity), row.Uom, "Store issue", "STORE_ISSUE", row.ID)
 	}
 	util.SendSuccess(w, "Store room material entry created", row)
 }
@@ -1197,23 +1201,25 @@ func (h *BusinessHandler) UpdateStoreRoomMaterial(w http.ResponseWriter, r *http
 			return err
 		}
 		// Restore old, deduct new
-		if old.ProductID != nil {
-			adjustInventoryByProductID(tx, *old.ProductID, parseStoreQty(old.Quantity))
+		ids := []int{}
+		for _, pid := range []*uint{old.ProductID, row.ProductID} {
+			if pid != nil {
+				ids = append(ids, int(*pid))
+			}
 		}
-		if row.ProductID != nil {
-			adjustInventoryByProductID(tx, *row.ProductID, -parseStoreQty(row.Quantity))
-		}
-		return nil
+		return service.TrackStock(tx, 1, ids, "Store issue updated", "STORE_ISSUE", uint(row.ID), func() error {
+			if old.ProductID != nil {
+				adjustInventoryByProductID(tx, *old.ProductID, parseStoreQty(old.Quantity))
+			}
+			if row.ProductID != nil {
+				adjustInventoryByProductID(tx, *row.ProductID, -parseStoreQty(row.Quantity))
+			}
+			return nil
+		})
 	})
 	if txErr != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to update entry")
 		return
-	}
-	if old.ProductID != nil && old.ItemName != "" {
-		h.logMovement(old.ItemName, parseStoreQty(old.Quantity), old.Uom, "Store issue updated (reversed)", "STORE_ISSUE", row.ID)
-	}
-	if row.ProductID != nil && row.ItemName != "" {
-		h.logMovement(row.ItemName, -parseStoreQty(row.Quantity), row.Uom, "Store issue updated", "STORE_ISSUE", row.ID)
 	}
 	util.SendSuccess(w, "Entry updated", row)
 }
@@ -1234,16 +1240,16 @@ func (h *BusinessHandler) DeleteStoreRoomMaterial(w http.ResponseWriter, r *http
 			return err
 		}
 		if row.ProductID != nil {
-			adjustInventoryByProductID(tx, *row.ProductID, parseStoreQty(row.Quantity))
+			return service.TrackStock(tx, 1, []int{int(*row.ProductID)}, "Store issue deleted", "STORE_ISSUE", uint(row.ID), func() error {
+				adjustInventoryByProductID(tx, *row.ProductID, parseStoreQty(row.Quantity))
+				return nil
+			})
 		}
 		return nil
 	})
 	if txErr != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to delete entry")
 		return
-	}
-	if row.ProductID != nil && row.ItemName != "" {
-		h.logMovement(row.ItemName, parseStoreQty(row.Quantity), row.Uom, "Store issue deleted", "STORE_ISSUE", row.ID)
 	}
 	util.SendSuccess(w, "Entry deleted", nil)
 }
@@ -1509,7 +1515,7 @@ func (h *BusinessHandler) CreateCutting(w http.ResponseWriter, r *http.Request) 
 		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
-		return applyNamedDeltasTx(tx, cuttingDeltas(row.FromSheet, row.ToSheet, float64(row.Quantity), +1), false)
+		return trackNamedDeltasTx(tx, cuttingDeltas(row.FromSheet, row.ToSheet, float64(row.Quantity), +1), "Sheet cutting", "CUTTING", uint(row.ID))
 	}); err != nil {
 		txError(w, err, "Failed to create cutting entry")
 		return
@@ -1540,9 +1546,9 @@ func (h *BusinessHandler) UpdateCutting(w http.ResponseWriter, r *http.Request) 
 			return err
 		}
 		// Reverse the old entry and apply the new one; only the net change has to be covered.
-		return applyNamedDeltasTx(tx, mergeDeltas(
+		return trackNamedDeltasTx(tx, mergeDeltas(
 			cuttingDeltas(old.FromSheet, old.ToSheet, float64(old.Quantity), -1),
-			cuttingDeltas(row.FromSheet, row.ToSheet, float64(row.Quantity), +1)), false)
+			cuttingDeltas(row.FromSheet, row.ToSheet, float64(row.Quantity), +1)), "Sheet cutting updated", "CUTTING", uint(row.ID))
 	}); err != nil {
 		txError(w, err, "Failed to update entry")
 		return
@@ -1566,7 +1572,7 @@ func (h *BusinessHandler) DeleteCutting(w http.ResponseWriter, r *http.Request) 
 			return err
 		}
 		// Reverse inventory: the cut sheets must still be in stock to be taken back out.
-		return applyNamedDeltasTx(tx, cuttingDeltas(row.FromSheet, row.ToSheet, float64(row.Quantity), -1), false)
+		return trackNamedDeltasTx(tx, cuttingDeltas(row.FromSheet, row.ToSheet, float64(row.Quantity), -1), "Sheet cutting deleted", "CUTTING", uint(row.ID))
 	}); err != nil {
 		txError(w, err, "Failed to delete entry")
 		return
@@ -2532,26 +2538,11 @@ func (h *BusinessHandler) CreateConstruction(w http.ResponseWriter, r *http.Requ
 		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
-		return applyNamedDeltasTx(tx, constructionDeltas(row, -1), false)
+		return trackNamedDeltasTx(tx, constructionDeltas(row, -1), "Construction mix", "CONSTRUCTION", row.ID)
 	})
 	if err != nil {
 		txError(w, err, "Failed to create construction entry")
 		return
-	}
-	if row.CementKg > 0 && row.SiloType != "" {
-		h.logMovement(constructionSiloProduct(row.SiloType), -row.CementKg, "kg", "Construction mix", "CONSTRUCTION", row.ID)
-	}
-	if row.CrushSandKg > 0 {
-		h.logMovement("CRUSHED SAND", -row.CrushSandKg/5000, "brass", "Construction mix", "CONSTRUCTION", row.ID)
-	}
-	if row.DustKg > 0 {
-		h.logMovement("DUST", -row.DustKg/3000, "brass", "Construction mix", "CONSTRUCTION", row.ID)
-	}
-	if row.Metal10mmKg > 0 {
-		h.logMovement("10MM METAL", -row.Metal10mmKg/4900, "brass", "Construction mix", "CONSTRUCTION", row.ID)
-	}
-	if row.Metal20mmKg > 0 {
-		h.logMovement("20MM METAL", -row.Metal20mmKg/4750, "brass", "Construction mix", "CONSTRUCTION", row.ID)
 	}
 	util.SendSuccess(w, "Construction entry created", row)
 }
@@ -2579,41 +2570,11 @@ func (h *BusinessHandler) UpdateConstruction(w http.ResponseWriter, r *http.Requ
 			return err
 		}
 		// Net effect of giving the old amounts back and taking the new ones.
-		return applyNamedDeltasTx(tx, mergeDeltas(constructionDeltas(old, +1), constructionDeltas(upd, -1)), false)
+		return trackNamedDeltasTx(tx, mergeDeltas(constructionDeltas(old, +1), constructionDeltas(upd, -1)), "Construction mix updated", "CONSTRUCTION", upd.ID)
 	})
 	if err != nil {
 		txError(w, err, "Failed to update construction entry")
 		return
-	}
-	if old.CementKg > 0 && old.SiloType != "" {
-		h.logMovement(constructionSiloProduct(old.SiloType), old.CementKg, "kg", "Construction mix updated (reversed)", "CONSTRUCTION", upd.ID)
-	}
-	if old.CrushSandKg > 0 {
-		h.logMovement("CRUSHED SAND", old.CrushSandKg/5000, "brass", "Construction mix updated (reversed)", "CONSTRUCTION", upd.ID)
-	}
-	if old.DustKg > 0 {
-		h.logMovement("DUST", old.DustKg/3000, "brass", "Construction mix updated (reversed)", "CONSTRUCTION", upd.ID)
-	}
-	if old.Metal10mmKg > 0 {
-		h.logMovement("10MM METAL", old.Metal10mmKg/4900, "brass", "Construction mix updated (reversed)", "CONSTRUCTION", upd.ID)
-	}
-	if old.Metal20mmKg > 0 {
-		h.logMovement("20MM METAL", old.Metal20mmKg/4750, "brass", "Construction mix updated (reversed)", "CONSTRUCTION", upd.ID)
-	}
-	if upd.CementKg > 0 && upd.SiloType != "" {
-		h.logMovement(constructionSiloProduct(upd.SiloType), -upd.CementKg, "kg", "Construction mix updated", "CONSTRUCTION", upd.ID)
-	}
-	if upd.CrushSandKg > 0 {
-		h.logMovement("CRUSHED SAND", -upd.CrushSandKg/5000, "brass", "Construction mix updated", "CONSTRUCTION", upd.ID)
-	}
-	if upd.DustKg > 0 {
-		h.logMovement("DUST", -upd.DustKg/3000, "brass", "Construction mix updated", "CONSTRUCTION", upd.ID)
-	}
-	if upd.Metal10mmKg > 0 {
-		h.logMovement("10MM METAL", -upd.Metal10mmKg/4900, "brass", "Construction mix updated", "CONSTRUCTION", upd.ID)
-	}
-	if upd.Metal20mmKg > 0 {
-		h.logMovement("20MM METAL", -upd.Metal20mmKg/4750, "brass", "Construction mix updated", "CONSTRUCTION", upd.ID)
 	}
 	util.SendSuccess(w, "Construction entry updated", upd)
 }
@@ -2633,26 +2594,11 @@ func (h *BusinessHandler) DeleteConstruction(w http.ResponseWriter, r *http.Requ
 		if err := tx.Delete(&models.Construction{}, id).Error; err != nil {
 			return err
 		}
-		return applyNamedDeltasTx(tx, constructionDeltas(row, +1), false)
+		return trackNamedDeltasTx(tx, constructionDeltas(row, +1), "Construction mix deleted", "CONSTRUCTION", row.ID)
 	})
 	if err != nil {
 		txError(w, err, "Failed to delete construction entry")
 		return
-	}
-	if row.CementKg > 0 && row.SiloType != "" {
-		h.logMovement(constructionSiloProduct(row.SiloType), row.CementKg, "kg", "Construction mix deleted", "CONSTRUCTION", row.ID)
-	}
-	if row.CrushSandKg > 0 {
-		h.logMovement("CRUSHED SAND", row.CrushSandKg/5000, "brass", "Construction mix deleted", "CONSTRUCTION", row.ID)
-	}
-	if row.DustKg > 0 {
-		h.logMovement("DUST", row.DustKg/3000, "brass", "Construction mix deleted", "CONSTRUCTION", row.ID)
-	}
-	if row.Metal10mmKg > 0 {
-		h.logMovement("10MM METAL", row.Metal10mmKg/4900, "brass", "Construction mix deleted", "CONSTRUCTION", row.ID)
-	}
-	if row.Metal20mmKg > 0 {
-		h.logMovement("20MM METAL", row.Metal20mmKg/4750, "brass", "Construction mix deleted", "CONSTRUCTION", row.ID)
 	}
 	util.SendSuccess(w, "Construction entry deleted", nil)
 }

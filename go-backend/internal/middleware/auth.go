@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/nilesh/pos-backend/internal/models"
 	"github.com/nilesh/pos-backend/internal/util"
@@ -129,17 +130,22 @@ func Authenticate(db *gorm.DB) func(http.Handler) http.Handler {
 				Permissions: permissions,
 			}
 
-			// If this is a replacement session, load the replacement user details
+			// A replacement session lasts only as long as the activation it was issued for.
 			if claims.ReplacementPairingID > 0 {
 				var pairing models.UserReplacement
-				if err := db.Preload("ReplacementUser").
+				err := db.Preload("ReplacementUser").
 					Where("id = ? AND is_active = true", claims.ReplacementPairingID).
-					First(&pairing).Error; err == nil && pairing.ReplacementUser != nil {
-					authUser.IsReplacement = true
-					authUser.ReplacementPairingID = claims.ReplacementPairingID
-					authUser.ActualEnteredByID = pairing.ReplacementUser.ID
-					authUser.ActualEnteredByName = pairing.ReplacementUser.Name
+					First(&pairing).Error
+				issuedBeforeActivation := err == nil && pairing.ActivatedAt != nil && claims.IssuedAt != nil &&
+					claims.IssuedAt.Time.Before(pairing.ActivatedAt.Add(-time.Second))
+				if err != nil || pairing.ReplacementUser == nil || issuedBeforeActivation {
+					sendAuthError(w, "Replacement access has ended", http.StatusUnauthorized)
+					return
 				}
+				authUser.IsReplacement = true
+				authUser.ReplacementPairingID = claims.ReplacementPairingID
+				authUser.ActualEnteredByID = pairing.ReplacementUser.ID
+				authUser.ActualEnteredByName = pairing.ReplacementUser.Name
 			}
 
 			// Store user in context

@@ -232,7 +232,19 @@ func (is *InventoryService) AdjustStock(dto AdjustStockDTO) (adjustment *models.
 		// Log inventory movement for the stock adjustment
 		if adjustment.Product != nil {
 			delta, _ := dto.Quantity.Float64()
-			logMovement(tx, adjustment.Product.Name, delta, adjustment.Product.UnitOfMeasure, "Stock adjustment: "+string(adjustment.Reason), "STOCK_ADJUSTMENT", uint(adjustment.ID))
+			was, is := quantityBefore.InexactFloat64(), newQuantity.InexactFloat64()
+			if err := tx.Create(&models.InventoryMovement{
+				ProductName:   adjustment.Product.Name,
+				Delta:         delta,
+				Unit:          adjustment.Product.UnitOfMeasure,
+				BalanceBefore: &was,
+				BalanceAfter:  &is,
+				Reason:        "Stock adjustment: " + string(adjustment.Reason),
+				RefType:       "STOCK_ADJUSTMENT",
+				RefID:         uint(adjustment.ID),
+			}).Error; err != nil {
+				return err
+			}
 		}
 		return nil
 	})

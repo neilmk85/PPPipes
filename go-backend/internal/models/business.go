@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+	"gorm.io/gorm"
 )
 
 // ─── Inventory Movement Log ───────────────────────────────────────────────────
@@ -14,12 +15,34 @@ type InventoryMovement struct {
 	ProductName string    `gorm:"column:product_name;type:varchar(100);not null;index" json:"productName"`
 	Delta       float64   `gorm:"column:delta;type:decimal(14,4);not null" json:"delta"`
 	Unit        string    `gorm:"column:unit;type:varchar(20);not null" json:"unit"`
+	// Stock on hand around the change. Empty on records made before it was stored.
+	BalanceBefore *float64 `gorm:"column:balance_before;type:decimal(14,4)" json:"balanceBefore"`
+	BalanceAfter  *float64 `gorm:"column:balance_after;type:decimal(14,4)" json:"balanceAfter"`
 	Reason      string    `gorm:"column:reason;type:varchar(200);not null" json:"reason"`
 	RefType     string    `gorm:"column:ref_type;type:varchar(50)" json:"refType"`
 	RefID       uint      `gorm:"column:ref_id" json:"refId"`
 }
 
 func (InventoryMovement) TableName() string { return "biz_inventory_movements" }
+
+// BeforeCreate fills in the balances for callers that log straight after
+// changing one product's stock at the factory outlet (1).
+func (m *InventoryMovement) BeforeCreate(tx *gorm.DB) error {
+	if m.BalanceAfter != nil {
+		return nil
+	}
+	var qty []float64
+	if err := tx.Session(&gorm.Session{NewDB: true}).Raw(
+		`SELECT i.quantity_on_hand FROM inventory i JOIN products p ON p.id = i.product_id
+		 WHERE p.name = ? AND i.outlet_id = 1 LIMIT 1`, m.ProductName).Scan(&qty).Error; err != nil {
+		return err
+	}
+	if len(qty) == 1 {
+		after, before := qty[0], qty[0]-m.Delta
+		m.BalanceAfter, m.BalanceBefore = &after, &before
+	}
+	return nil
+}
 
 // ─── Silo Fill ────────────────────────────────────────────────────────────────
 // Records cement filled INTO the silos from supplier delivery.

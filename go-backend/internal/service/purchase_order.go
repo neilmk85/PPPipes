@@ -374,52 +374,46 @@ func (pos *PurchaseOrderService) CreateDirect(data map[string]interface{}) (*mod
 			}
 		}
 
-		// Update inventory for items that have a product (custom items have no productId)
+		var received []int
 		for _, item := range itemsData {
-			if item.ProductID == nil {
-				continue
+			if item.ProductID != nil {
+				received = append(received, *item.ProductID)
 			}
-			var inv models.Inventory
-			result := tx.Where("product_id = ? AND outlet_id = ?", *item.ProductID, outletId).First(&inv)
+		}
+		if err := TrackStock(tx, outletId, append([]int{}, received...), "Purchase received", "PURCHASE", uint(order.ID), func() error {
+			// Update inventory for items that have a product (custom items have no productId)
+			for _, item := range itemsData {
+				if item.ProductID == nil {
+					continue
+				}
+				var inv models.Inventory
+				result := tx.Where("product_id = ? AND outlet_id = ?", *item.ProductID, outletId).First(&inv)
 
-			if result.Error == gorm.ErrRecordNotFound {
-				if err := tx.Create(&models.Inventory{
-					ProductID:       *item.ProductID,
-					OutletID:        outletId,
-					QuantityOnHand:  item.Quantity,
-					LastStockUpdate: &now,
-				}).Error; err != nil {
-					return err
+				if result.Error == gorm.ErrRecordNotFound {
+					if err := tx.Create(&models.Inventory{
+						ProductID:       *item.ProductID,
+						OutletID:        outletId,
+						QuantityOnHand:  item.Quantity,
+						LastStockUpdate: &now,
+					}).Error; err != nil {
+						return err
+					}
+				} else if result.Error == nil {
+					if err := tx.Model(&inv).Update("quantity_on_hand", gorm.Expr("quantity_on_hand + ?", item.Quantity)).
+						Update("last_stock_update", now).Error; err != nil {
+						return err
+					}
+				} else {
+					return result.Error
 				}
-			} else if result.Error == nil {
-				if err := tx.Model(&inv).Update("quantity_on_hand", gorm.Expr("quantity_on_hand + ?", item.Quantity)).
-					Update("last_stock_update", now).Error; err != nil {
-					return err
-				}
-			} else {
-				return result.Error
 			}
+			return nil
+		}); err != nil {
+			return err
 		}
 
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	// Log inventory movements after successful transaction
-	for _, item := range itemsData {
-		if item.ProductID == nil {
-			continue
-		}
-		var prod models.Product
-		if pos.db.Select("name, unit_of_measure").First(&prod, *item.ProductID).Error == nil {
-			qty, _ := item.Quantity.Float64()
-			logMovement(pos.db, prod.Name, qty, prod.UnitOfMeasure, "Purchase received", "PURCHASE", uint(order.ID))
-		}
-	}
-
-	return &order, nil
 }
 
 // Update updates an existing purchase order
@@ -453,7 +447,7 @@ func (pos *PurchaseOrderService) Update(id int, data map[string]interface{}) (*m
 		for _, item := range items {
 			itemMap := item.(map[string]interface{})
 			qtyRaw, _ := itemMap["quantity"].(float64)
-		qty := decimal.NewFromFloat(qtyRaw)
+			qty := decimal.NewFromFloat(qtyRaw)
 			cost := decimal.NewFromFloat(itemMap["unitCost"].(float64))
 			taxRate := decimal.New(0, 0)
 
@@ -578,88 +572,95 @@ func (pos *PurchaseOrderService) UpdateDirect(id int, data map[string]interface{
 			}
 		}
 		stockBefore := snapshotStock(tx, order.OutletID, touched)
+		watched := append([]int{}, touched...)
+		if err := TrackStock(tx, order.OutletID, watched, "Purchase edited", "PURCHASE", uint(order.ID), func() error {
 
-		// 1. Reverse inventory for all existing items
-		for _, item := range order.Items {
-			tx.Model(&models.Inventory{}).
-				Where("product_id = ? AND outlet_id = ?", item.ProductID, order.OutletID).
-				Updates(map[string]interface{}{
-					"quantity_on_hand":  gorm.Expr("quantity_on_hand - ?", item.OrderedQuantity),
-					"last_stock_update": now,
-				})
-		}
-
-		// 2. Delete existing items
-		if err := tx.Where("purchase_order_id = ?", id).Delete(&models.PurchaseOrderItem{}).Error; err != nil {
-			return err
-		}
-
-		// 3. Process and create new items, re-apply inventory
-		var subtotal, taxAmount decimal.Decimal
-		if itemsInterface, ok := data["items"]; ok {
-			items := itemsInterface.([]interface{})
-			for _, item := range items {
-				itemMap := item.(map[string]interface{})
-				qty := decimal.NewFromFloat(itemMap["quantity"].(float64))
-				cost := decimal.NewFromFloat(itemMap["unitCost"].(float64))
-				taxRate := decimal.Zero
-				if tr, ok := itemMap["taxRate"].(float64); ok {
-					taxRate = decimal.NewFromFloat(tr)
-				}
-				lineSub := qty.Mul(cost)
-				lineTax := lineSub.Mul(taxRate).Div(decimal.NewFromInt(100)).Round(2)
-				lineTotal := lineSub.Add(lineTax)
-				subtotal = subtotal.Add(lineSub)
-				taxAmount = taxAmount.Add(lineTax)
-
-				var productId *int
-				if pid, ok := itemMap["productId"].(float64); ok {
-					id2 := int(pid)
-					productId = &id2
-				}
-				desc, _ := itemMap["description"].(string)
-				if err := tx.Create(&models.PurchaseOrderItem{
-					PurchaseOrderID:  id,
-					ProductID:        productId,
-					Description:      desc,
-					OrderedQuantity:  qty,
-					ReceivedQuantity: qty,
-					UnitCost:         cost,
-					TaxRate:          taxRate,
-					LineTotal:        lineTotal,
-				}).Error; err != nil {
-					return err
-				}
-
-				// Re-apply inventory for new items (only if product-linked)
-				if productId == nil {
-					continue
-				}
-				var inv models.Inventory
-				result := tx.Where("product_id = ? AND outlet_id = ?", *productId, order.OutletID).First(&inv)
-				if result.Error == gorm.ErrRecordNotFound {
-					if err := tx.Create(&models.Inventory{
-						ProductID:       *productId,
-						OutletID:        order.OutletID,
-						QuantityOnHand:  qty,
-						LastStockUpdate: &now,
-					}).Error; err != nil {
-						return err
-					}
-				} else if result.Error == nil {
-					if err := tx.Model(&inv).Updates(map[string]interface{}{
-						"quantity_on_hand":  gorm.Expr("quantity_on_hand + ?", qty),
+			// 1. Reverse inventory for all existing items
+			for _, item := range order.Items {
+				tx.Model(&models.Inventory{}).
+					Where("product_id = ? AND outlet_id = ?", item.ProductID, order.OutletID).
+					Updates(map[string]interface{}{
+						"quantity_on_hand":  gorm.Expr("quantity_on_hand - ?", item.OrderedQuantity),
 						"last_stock_update": now,
+					})
+			}
+
+			// 2. Delete existing items
+			if err := tx.Where("purchase_order_id = ?", id).Delete(&models.PurchaseOrderItem{}).Error; err != nil {
+				return err
+			}
+
+			// 3. Process and create new items, re-apply inventory
+			var subtotal, taxAmount decimal.Decimal
+			if itemsInterface, ok := data["items"]; ok {
+				items := itemsInterface.([]interface{})
+				for _, item := range items {
+					itemMap := item.(map[string]interface{})
+					qty := decimal.NewFromFloat(itemMap["quantity"].(float64))
+					cost := decimal.NewFromFloat(itemMap["unitCost"].(float64))
+					taxRate := decimal.Zero
+					if tr, ok := itemMap["taxRate"].(float64); ok {
+						taxRate = decimal.NewFromFloat(tr)
+					}
+					lineSub := qty.Mul(cost)
+					lineTax := lineSub.Mul(taxRate).Div(decimal.NewFromInt(100)).Round(2)
+					lineTotal := lineSub.Add(lineTax)
+					subtotal = subtotal.Add(lineSub)
+					taxAmount = taxAmount.Add(lineTax)
+
+					var productId *int
+					if pid, ok := itemMap["productId"].(float64); ok {
+						id2 := int(pid)
+						productId = &id2
+					}
+					desc, _ := itemMap["description"].(string)
+					if err := tx.Create(&models.PurchaseOrderItem{
+						PurchaseOrderID:  id,
+						ProductID:        productId,
+						Description:      desc,
+						OrderedQuantity:  qty,
+						ReceivedQuantity: qty,
+						UnitCost:         cost,
+						TaxRate:          taxRate,
+						LineTotal:        lineTotal,
 					}).Error; err != nil {
 						return err
 					}
-				} else {
-					return result.Error
+
+					// Re-apply inventory for new items (only if product-linked)
+					if productId == nil {
+						continue
+					}
+					var inv models.Inventory
+					result := tx.Where("product_id = ? AND outlet_id = ?", *productId, order.OutletID).First(&inv)
+					if result.Error == gorm.ErrRecordNotFound {
+						if err := tx.Create(&models.Inventory{
+							ProductID:       *productId,
+							OutletID:        order.OutletID,
+							QuantityOnHand:  qty,
+							LastStockUpdate: &now,
+						}).Error; err != nil {
+							return err
+						}
+					} else if result.Error == nil {
+						if err := tx.Model(&inv).Updates(map[string]interface{}{
+							"quantity_on_hand":  gorm.Expr("quantity_on_hand + ?", qty),
+							"last_stock_update": now,
+						}).Error; err != nil {
+							return err
+						}
+					} else {
+						return result.Error
+					}
 				}
+				order.Subtotal = subtotal
+				order.TaxAmount = taxAmount
+				order.TotalAmount = subtotal.Add(taxAmount)
 			}
-			order.Subtotal = subtotal
-			order.TaxAmount = taxAmount
-			order.TotalAmount = subtotal.Add(taxAmount)
+
+			return nil
+		}); err != nil {
+			return err
 		}
 
 		// 4. Update header fields

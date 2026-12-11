@@ -276,21 +276,48 @@ class _AppShell extends ConsumerStatefulWidget {
   ConsumerState<_AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends ConsumerState<_AppShell> {
+class _AppShellState extends ConsumerState<_AppShell> with WidgetsBindingObserver {
+  bool _checkingForUpdate = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkForUpdate();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Phones keep the app in memory for days, so check again whenever it is reopened.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkForUpdate();
+  }
+
   Future<void> _checkForUpdate() async {
+    if (_checkingForUpdate) return;
+    _checkingForUpdate = true;
     try {
       final info = await InAppUpdate.checkForUpdate();
-      if (info.updateAvailability == UpdateAvailability.updateAvailable) {
+      // "In progress" means an earlier update was interrupted and must be resumed.
+      final pending = info.updateAvailability == UpdateAvailability.updateAvailable ||
+          info.updateAvailability == UpdateAvailability.developerTriggeredUpdateInProgress;
+      if (!pending) return;
+      if (info.immediateUpdateAllowed) {
         await InAppUpdate.performImmediateUpdate();
+      } else if (info.flexibleUpdateAllowed) {
+        await InAppUpdate.startFlexibleUpdate();
+        await InAppUpdate.completeFlexibleUpdate();
       }
-    } catch (_) {
-      // Not on Play Store (dev build) — ignore silently
+    } catch (e) {
+      // Not installed from Google Play (dev build, iOS) or the user cancelled.
+      debugPrint('Update check skipped: $e');
+    } finally {
+      _checkingForUpdate = false;
     }
   }
 

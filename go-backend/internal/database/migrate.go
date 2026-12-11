@@ -646,6 +646,12 @@ func Migrate(db *gorm.DB) error {
 	}
 
 	// Phase 30: Inventory movement audit log
+	// The temporary replacement password is stored only as a hash.
+	if db.Migrator().HasColumn(&models.UserReplacement{}, "temp_password_plain") {
+		if err := db.Migrator().DropColumn(&models.UserReplacement{}, "temp_password_plain"); err != nil {
+			slog.Error("[Database] Failed to drop user_replacements.temp_password_plain", "error", err)
+		}
+	}
 	if err := db.AutoMigrate(&models.InventoryMovement{}); err != nil {
 		slog.Error("[Database] Failed to migrate InventoryMovement", "error", err)
 		return err

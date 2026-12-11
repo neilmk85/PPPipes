@@ -92,33 +92,34 @@ func (bps *BulkPurchaseService) RecordPurchase(data map[string]interface{}) (*mo
 			return err
 		}
 
-		// Add to inventory
-		var inv models.Inventory
-		result := tx.Where("product_id = ? AND outlet_id = ?", productId, outletId).First(&inv)
+		return TrackStock(tx, outletId, []int{productId}, "Bulk purchase", "BULK_PURCHASE", uint(bp.ID), func() error {
+			// Add to inventory
+			var inv models.Inventory
+			result := tx.Where("product_id = ? AND outlet_id = ?", productId, outletId).First(&inv)
 
-		now := time.Now()
-		if result.Error == gorm.ErrRecordNotFound {
-			// Create new inventory
-			if err := tx.Create(&models.Inventory{
-				ProductID:       productId,
-				OutletID:        outletId,
-				QuantityOnHand:  baseQty,
-				LastStockUpdate: &now,
-			}).Error; err != nil {
-				return err
+			now := time.Now()
+			if result.Error == gorm.ErrRecordNotFound {
+				// Create new inventory
+				if err := tx.Create(&models.Inventory{
+					ProductID:       productId,
+					OutletID:        outletId,
+					QuantityOnHand:  baseQty,
+					LastStockUpdate: &now,
+				}).Error; err != nil {
+					return err
+				}
+			} else if result.Error == nil {
+				// Update existing inventory
+				if err := tx.Model(&inv).
+					Update("quantity_on_hand", gorm.Expr("quantity_on_hand + ?", baseQty)).
+					Update("last_stock_update", now).Error; err != nil {
+					return err
+				}
+			} else {
+				return result.Error
 			}
-		} else if result.Error == nil {
-			// Update existing inventory
-			if err := tx.Model(&inv).
-				Update("quantity_on_hand", gorm.Expr("quantity_on_hand + ?", baseQty)).
-				Update("last_stock_update", now).Error; err != nil {
-				return err
-			}
-		} else {
-			return result.Error
-		}
-
-		return nil
+			return nil
+		})
 	})
 }
 
@@ -201,11 +202,11 @@ func (bps *BulkPurchaseService) Convert(bulkPurchaseId int, targetProductId int,
 
 	// Create conversion with inventory update
 	conversion := models.BulkPurchaseConversion{
-		BulkPurchaseID: bulkPurchaseId,
+		BulkPurchaseID:  bulkPurchaseId,
 		TargetProductID: targetProductId,
-		OutletID:       bp.OutletID,
-		FromBaseQty:    fromBaseQty,
-		SaleQty:        saleQty,
+		OutletID:        bp.OutletID,
+		FromBaseQty:     fromBaseQty,
+		SaleQty:         saleQty,
 	}
 
 	if saleUom != nil {
@@ -306,9 +307,9 @@ func (bps *BulkPurchaseService) GetStats(outletId int) (map[string]interface{}, 
 	}
 
 	return map[string]interface{}{
-		"todayCount":      len(todayPurchases),
-		"todayTotal":      todayTotal,
-		"allTimeCount":    len(allPurchases),
-		"allTimeTotal":    allTotal,
+		"todayCount":   len(todayPurchases),
+		"todayTotal":   todayTotal,
+		"allTimeCount": len(allPurchases),
+		"allTimeTotal": allTotal,
 	}, nil
 }

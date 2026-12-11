@@ -361,12 +361,8 @@ func (s *AuthService) Login(req *LoginRequest) (*AuthResponse, error) {
 		if err != nil {
 			return nil, &util.BusinessException{StatusCode: 500, Message: "Failed to generate tokens"}
 		}
-		refreshToken, err := util.GenerateRefreshToken(leaveUser.Email)
-		if err != nil {
-			return nil, &util.BusinessException{StatusCode: 500, Message: "Failed to generate tokens"}
-		}
-
-		resp := s.buildAuthResponse(leaveUser, accessToken, refreshToken)
+		// No refresh token: it would outlive the replacement and renew as the leave user.
+		resp := s.buildAuthResponse(leaveUser, accessToken, "")
 		resp.IsReplacement = true
 		resp.ReplacedUserName = leaveUser.Name
 		if pairing.ReplacementUser != nil {

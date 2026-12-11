@@ -446,7 +446,9 @@ func (s *ProductionEntryService) Create(req CreateProductionEntryRequest, userID
 			if err := s.checkMaterialStock(tx, entry, req, order); err != nil {
 				return err
 			}
-			if err := s.createConsumptions(tx, entry, req, order); err != nil {
+			if err := TrackStock(tx, order.OutletID, nil, "Production: "+string(stage), "PRODUCTION", uint(entry.ID), func() error {
+				return s.createConsumptions(tx, entry, req, order)
+			}); err != nil {
 				return err
 			}
 		}
@@ -480,23 +482,6 @@ func (s *ProductionEntryService) Create(req CreateProductionEntryRequest, userID
 	})
 	if err != nil {
 		return nil, err
-	}
-
-	// Log inventory movements for all material consumptions just created
-	type mcRow struct {
-		ProductName string
-		ConsumedQty float64
-		UOM         string
-	}
-	var rows []mcRow
-	s.db.Raw(`
-		SELECT p.name AS product_name, mc.consumed_qty, mc.uom
-		FROM material_consumptions mc
-		JOIN products p ON p.id = mc.material_product_id
-		WHERE mc.production_entry_id = ?`, entry.ID).Scan(&rows)
-	for _, r := range rows {
-		logMovement(s.db, r.ProductName, -r.ConsumedQty, r.UOM,
-			"Production: "+string(stage), "PRODUCTION", uint(entry.ID))
 	}
 
 	// 11. Trigger async cost sheet computation (PO-linked only)

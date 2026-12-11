@@ -159,24 +159,33 @@ func (prs *PurchaseReturnService) Create(data map[string]interface{}) (*models.P
 			return err
 		}
 
-		// Deduct inventory for all returned items
-		now := time.Now()
+		returned := []int{}
 		for _, item := range itemsData {
-			// The goods being returned must still be in stock.
-			if err := requireStockByID(tx, item.ProductID, outletId, item.ReturnedQuantity); err != nil {
-				return err
-			}
-			var inv models.Inventory
-			result := tx.Where("product_id = ? AND outlet_id = ?", item.ProductID, outletId).First(&inv)
-
-			if result.Error == nil {
-				// Update inventory - deduct the returned quantity
-				if err := tx.Model(&inv).
-					Update("quantity_on_hand", gorm.Expr("quantity_on_hand - ?", item.ReturnedQuantity)).
-					Update("last_stock_update", now).Error; err != nil {
+			returned = append(returned, item.ProductID)
+		}
+		if err := TrackStock(tx, outletId, returned, "Purchase return", "PURCHASE_RETURN", uint(ret.ID), func() error {
+			// Deduct inventory for all returned items
+			now := time.Now()
+			for _, item := range itemsData {
+				// The goods being returned must still be in stock.
+				if err := requireStockByID(tx, item.ProductID, outletId, item.ReturnedQuantity); err != nil {
 					return err
 				}
+				var inv models.Inventory
+				result := tx.Where("product_id = ? AND outlet_id = ?", item.ProductID, outletId).First(&inv)
+
+				if result.Error == nil {
+					// Update inventory - deduct the returned quantity
+					if err := tx.Model(&inv).
+						Update("quantity_on_hand", gorm.Expr("quantity_on_hand - ?", item.ReturnedQuantity)).
+						Update("last_stock_update", now).Error; err != nil {
+						return err
+					}
+				}
 			}
+			return nil
+		}); err != nil {
+			return err
 		}
 
 		return nil
