@@ -781,3 +781,151 @@ A second winding machine and a second coating machine were added to the PCCP pro
 - `MACHINE_TYPES` constant extended with `WINDING_2` and `COATING_2` entries.
 
 ---
+
+## REQ-030 · Production Analysis Report
+**Page:** Reports → Production Analysis (`/reports/production-analysis`)
+**Status:** Implemented (17 Oct 2026)
+
+Shows whether there is enough cement for the open production orders.
+
+- Silo cement stock, core and coating.
+- Cement required per pipe (spinning and coating), and the expected number of pipes that can be made.
+- Production orders with planned, produced and yet-to-produce quantities.
+- Access needs the `VIEW_PRODUCTION_ANALYSIS` permission.
+
+---
+
+## REQ-031 · Mobile — App Update Alert
+**Status:** Implemented in code (19 Oct 2026) — end-to-end prompt not verified
+
+Internal users should be told when a new app version is available, without a public Play Store release.
+
+- Uses Google Play in-app update (`in_app_update`), distributed through Play Console **Internal testing**.
+- Only users who installed the app from the testing link get the prompt.
+
+### Outstanding
+- Confirm the Play Console internal testing release is set up and the update prompt appears.
+
+---
+
+## REQ-032 · Stock Statement Report
+**Page:** Reports → Stock Statement (`/reports/stock-statement`)
+**Status:** Implemented (29 Oct 2026)
+
+- Per item, for a date range: Opening Balance, Purchase / Inward, Sales / Outward and Closing Balance, each as quantity and amount.
+- Per-item ledger: date, code, inward, outward, closing balance.
+- Built from purchase bills, production material consumption and stock adjustments.
+
+---
+
+## REQ-033 · Business — Cement / Chemical for Coating
+**Page:** Business → Cement / Chemical (Coating)
+**Status:** Implemented (29 Oct 2026)
+
+- Daily entry: date (defaults to today), number of cement bags, notes.
+- Chemical (kg) fills in automatically: 1 bag = 1 kg.
+- Saves to the same list as **Used Cement Bags**, so entries from either card appear in both.
+- Reduces cement bag stock. Does **not** reduce chemical stock.
+
+---
+
+## REQ-034 · Business — Construction Material Usage
+**Page:** Business → Construction
+**Status:** Implemented (30 Oct 2026)
+
+Records material used for factory construction work, separate from pipe production and from Silo Extraction.
+
+- Fields: date, cement (kg) with Silo Core / Silo Coating selection, crushed sand, dust, 10mm metal, 20mm metal (all kg), notes.
+- Saving an entry reduces stock (sand and metals converted from kg to brass).
+- Fixed 2 Dec 2026: kg were converted to brass twice, so sand and metal stock was barely reduced.
+
+### Outstanding
+- Physical count of crushed sand, dust, 10mm and 20mm metal (brass), then adjust stock.
+
+---
+
+## REQ-035 · Settings — Staff Replacement (Leave Cover)
+**Page:** Settings → Replacement (Super Admin only)
+**Status:** Implemented (2 Nov 2026) — not yet used
+
+- Admin pairs a staff member going on leave with the person covering. One pairing per absent person; it is reused.
+- Activating creates a temporary email and password, shown to the admin with copy buttons.
+- The cover person logs in with them and gets the absent person's roles, permissions and outlet.
+- Deactivating stops new sign-ins with the temporary login.
+- Production entries made this way record: "absent person (via cover person — replacement)".
+
+### Outstanding
+- Only production entries record who actually entered the data; other entries show the absent person.
+- The temporary password is stored in readable form in the database.
+
+---
+
+## REQ-036 · Settings — Contractors & Process Assignments
+**Page:** Settings → Contractors
+**Status:** Implemented (3 Nov 2026)
+
+- Master list of contractors (name and phone; other details optional).
+- Contractors are assigned to production processes from a start date. One contractor can hold several processes.
+- Spinning rates are set for Small Bed and Large Bed by pipe diameter.
+- Contractor cost reports split work by who held the process on each date.
+
+---
+
+## REQ-037 · Mobile — Contractor Cost Reports
+**Status:** Implemented (3–4 Nov 2026) — installed app version not verified
+
+- Contractor Costs screen: one card per process with contractor name, start date and total amount.
+- Detail reports for Fabrication, Spinning and Coating, in a common visual style.
+
+---
+
+## REQ-038 · Inventory Movement Log
+**Page:** Inventory → Movements (`/inventory/movements`)
+**Status:** Implemented (6 Nov 2026)
+
+- Audit trail of stock changes: date and time, product, stock before, change, stock after, reason, reference.
+
+### Outstanding
+- Stock before / after values need fixing, and some cement and diesel changes are not logged.
+
+---
+
+## REQ-039 · Mobile — Stage Entries Report (Winding 2 / Coating 2)
+**Status:** Implemented (24 Nov 2026) — installed app version not verified
+
+- Lists every production entry for the stage in the chosen period: pipes processed, completed and rejected.
+- Shows the contractor currently assigned to the process.
+
+---
+
+## REQ-040 · No Negative Stock for Raw and Store Materials
+**Status:** Implemented (2 Dec 2026)
+
+A raw or store material cannot be used if stock is less than the quantity required. The system shows "Insufficient stock for <material>".
+
+- Covers production formulas, silo fills and usage, cement bag entries, diesel, stock adjustments, purchase returns, direct purchase edits, stock transfers, sheet cutting and construction.
+- Products flagged `allow_negative_stock` are exempt. A missing inventory record counts as zero.
+
+### Outstanding
+- Updated mobile apps are needed to show the server's warning message on all screens.
+
+---
+
+## REQ-041 · Direct Purchase — Search by Material
+**Page:** Purchases → Direct Purchase (`/purchases/direct`)
+**Status:** Implemented (2 Dec 2026)
+
+- Search matches PO number, supplier name, product name or item description.
+
+---
+
+## REQ-042 · Demo Site
+**URL:** https://erp.tvaksa.com
+**Status:** Implemented (2 Dec 2026)
+
+A separate copy of the system for client demos, with its own database, loaded with live data except user logins.
+
+- Settings → Demo → **Reset demo** reloads a fresh copy of live data. The button appears only on the demo site.
+- Demo changes never affect the live system.
+
+---
