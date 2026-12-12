@@ -251,6 +251,11 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 		usersHandler.ChangePassword,
 		middleware.Authenticate(db),
 	))
+	mux.HandleFunc("PUT /api/users/{id}/toggle-active", middleware.Chain(
+		usersHandler.ToggleActive,
+		middleware.Authenticate(db),
+		middleware.RequireRoleOrPermission("MANAGE_STAFF", "SUPER_ADMIN", "ADMIN"),
+	))
 	mux.HandleFunc("POST /api/users/{id}/deactivate", middleware.Chain(
 		usersHandler.ToggleActive,
 		middleware.Authenticate(db),
