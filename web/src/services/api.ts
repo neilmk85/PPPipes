@@ -552,9 +552,9 @@ export const staffApi = {
   getById: (id: number) => api.get<ApiResponse<any>>(`/users/${id}`),
   create: (data: any) => api.post<ApiResponse<any>>('/users', data),
   update: (id: number, data: any) => api.put<ApiResponse<any>>(`/users/${id}`, data),
-  toggleActive: (id: number) => api.put<ApiResponse<any>>(`/users/${id}/toggle-active`),
+  toggleActive: (id: number) => api.post<ApiResponse<any>>(`/users/${id}/toggle-active`),
   resetPassword: (id: number, password: string) =>
-    api.put<ApiResponse<any>>(`/users/${id}/reset-password`, { password }),
+    api.post<ApiResponse<any>>(`/users/${id}/reset-password`, { password }),
 }
 
 // User Card Permissions

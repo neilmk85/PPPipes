@@ -242,7 +242,7 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 		middleware.Authenticate(db),
 		middleware.RequireRoleOrPermission("MANAGE_STAFF", "SUPER_ADMIN", "ADMIN"),
 	))
-	mux.HandleFunc("PUT /api/users/{id}/reset-password", middleware.Chain(
+	mux.HandleFunc("POST /api/users/{id}/reset-password", middleware.Chain(
 		usersHandler.ResetPassword,
 		middleware.Authenticate(db),
 		middleware.RequireRoleOrPermission("MANAGE_STAFF", "SUPER_ADMIN", "ADMIN"),
@@ -251,7 +251,7 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 		usersHandler.ChangePassword,
 		middleware.Authenticate(db),
 	))
-	mux.HandleFunc("PUT /api/users/{id}/toggle-active", middleware.Chain(
+	mux.HandleFunc("POST /api/users/{id}/toggle-active", middleware.Chain(
 		usersHandler.ToggleActive,
 		middleware.Authenticate(db),
 		middleware.RequireRoleOrPermission("MANAGE_STAFF", "SUPER_ADMIN", "ADMIN"),
