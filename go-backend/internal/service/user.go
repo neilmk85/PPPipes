@@ -114,6 +114,9 @@ type UpdateProfileRequest struct {
 	Name         *string `json:"name"`
 	Phone        *string `json:"phone"`
 	ProfileImage *string `json:"profileImage"`
+
+	CurrentPassword *string `json:"currentPassword"`
+	NewPassword     *string `json:"newPassword"`
 }
 
 // toUserResponse converts a User model to UserResponse
@@ -562,6 +565,21 @@ func (s *UserService) UpdateProfile(userID int, req *UpdateProfileRequest) (*Use
 	}
 
 	updateData := map[string]interface{}{}
+
+	if req.NewPassword != nil && *req.NewPassword != "" {
+		if len(*req.NewPassword) < 6 {
+			return nil, &util.BusinessException{StatusCode: 400, Message: "New password must be at least 6 characters"}
+		}
+		if req.CurrentPassword == nil || !util.ComparePassword(*req.CurrentPassword, user.Password) {
+			return nil, &util.BusinessException{StatusCode: 400, Message: "Current password is incorrect"}
+		}
+		hashed, err := util.HashPassword(*req.NewPassword)
+		if err != nil {
+			return nil, &util.BusinessException{StatusCode: 500, Message: "Failed to hash password"}
+		}
+		updateData["password"] = hashed
+		updateData["plain_password"] = nil
+	}
 
 	if req.Name != nil {
 		updateData["name"] = *req.Name
