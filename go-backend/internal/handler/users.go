@@ -181,9 +181,17 @@ func (h *UsersHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		NewPassword string `json:"newPassword"`
+		Password    string `json:"password"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		util.SendError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if req.NewPassword == "" {
+		req.NewPassword = req.Password
+	}
+	if len(req.NewPassword) < 6 {
+		util.SendError(w, http.StatusBadRequest, "Password must be at least 6 characters")
 		return
 	}
 
