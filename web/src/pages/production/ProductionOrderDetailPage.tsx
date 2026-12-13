@@ -249,8 +249,7 @@ export default function ProductionOrderDetailPage() {
             const st = stages.find(x => x.stageType === s.key)
             const completed = st?.pipesCompleted ?? 0
             const planned = order.plannedQty
-            const DEMO_PCT = [100, 100, 100, 100, 100, 88, 62, 38, 12, 0]
-            const pct = DEMO_PCT[i] ?? (planned > 0 ? Math.min(100, Math.round((completed / planned) * 100)) : 0)
+            const pct = planned > 0 ? Math.min(100, Math.round((completed / planned) * 100)) : 0
             const barStyle = pct === 0
               ? { width: '0%', background: 'transparent' }
               : { width: `${pct}%`, background: 'linear-gradient(to right, #22d3ee, #0ea5e9)' }
