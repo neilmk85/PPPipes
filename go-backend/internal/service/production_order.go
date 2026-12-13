@@ -21,8 +21,8 @@ func NewProductionOrderService(db *gorm.DB) *ProductionOrderService {
 
 type CreateProductionOrderRequest struct {
 	SalesOrderID *int       `json:"salesOrderId"`
-	PipeConfigID *int       `json:"pipeConfigId"`  // optional — assigned at Spinning stage
-	DiameterMm   int        `json:"diameterMm"`    // required — pipe diameter in mm
+	PipeConfigID *int       `json:"pipeConfigId"` // optional — assigned at Spinning stage
+	DiameterMm   int        `json:"diameterMm"`   // required — pipe diameter in mm
 	OutletID     int        `json:"outletId"`
 	PlannedQty   int        `json:"plannedQty"`
 	PlannedStart *time.Time `json:"plannedStartDate"`
@@ -44,7 +44,7 @@ type EarlyCloseSOItem struct {
 }
 
 type EarlyCloseSORequest struct {
-	Note  string            `json:"note"`
+	Note  string             `json:"note"`
 	Items []EarlyCloseSOItem `json:"items"`
 }
 
@@ -58,9 +58,9 @@ type StageProgress struct {
 }
 
 type ProductionProgress struct {
-	ProductionOrderID int              `json:"productionOrderId"`
-	PlannedQty        int              `json:"plannedQty"`
-	Stages            []StageProgress  `json:"stages"`
+	ProductionOrderID int             `json:"productionOrderId"`
+	PlannedQty        int             `json:"plannedQty"`
+	Stages            []StageProgress `json:"stages"`
 }
 
 // ── DTOs (summary) ────────────────────────────────────────────────────────────
@@ -135,7 +135,9 @@ type StageOverviewRow struct {
 // production order (status not in CANCELLED / COMPLETED).
 //
 // total_planned  = SUM(planned_qty) from active orders only — computed in a
-//                  subquery so it is never inflated by the entry-level join.
+//
+//	subquery so it is never inflated by the entry-level join.
+//
 // per-stage done = SUM(pipes_completed) from entries that belong to active orders.
 func (s *ProductionOrderService) GetStageOverview() ([]StageOverviewRow, error) {
 	var rows []StageOverviewRow
@@ -177,15 +179,75 @@ func (s *ProductionOrderService) GetStageOverview() ([]StageOverviewRow, error) 
 	return rows, err
 }
 
+// OrderOverviewRow is one active production order with pipes completed per stage.
+type OrderOverviewRow struct {
+	ID                 int     `gorm:"column:id"             json:"id"`
+	PONumber           string  `gorm:"column:po_number"      json:"poNumber"`
+	Status             string  `gorm:"column:status"         json:"status"`
+	PlannedQty         int     `gorm:"column:planned_qty"    json:"plannedQty"`
+	PipeName           string  `gorm:"column:pipe_name"      json:"pipeName"`
+	SONumber           *string `gorm:"column:so_number"      json:"soNumber"`
+	CustomerName       *string `gorm:"column:customer_name"  json:"customerName"`
+	PlannedEndDate     *string `gorm:"column:planned_end_date" json:"plannedEndDate"`
+	Fabrication        int     `gorm:"column:fabrication"         json:"fabrication"`
+	FabricationTesting int     `gorm:"column:fabrication_testing" json:"fabricationTesting"`
+	Moulding           int     `gorm:"column:moulding"            json:"moulding"`
+	Spinning           int     `gorm:"column:spinning"            json:"spinning"`
+	Demoulding         int     `gorm:"column:demoulding"          json:"demoulding"`
+	Curing1            int     `gorm:"column:curing_1"            json:"curing1"`
+	Curing2            int     `gorm:"column:curing_2"            json:"curing2"`
+	Winding            int     `gorm:"column:winding"             json:"winding"`
+	Winding2           int     `gorm:"column:winding_2"           json:"winding2"`
+	Coating            int     `gorm:"column:coating"             json:"coating"`
+	Coating2           int     `gorm:"column:coating_2"           json:"coating2"`
+	FinalTesting       int     `gorm:"column:final_testing"       json:"finalTesting"`
+}
+
+// GetOrderOverview returns one row per active production order (not CANCELLED /
+// COMPLETED) with the pipes completed at each stage, counted only from entries
+// recorded against that order.
+func (s *ProductionOrderService) GetOrderOverview() ([]OrderOverviewRow, error) {
+	var rows []OrderOverviewRow
+	err := s.db.Raw(`
+		SELECT
+			po.id, po.po_number, po.status, po.planned_qty, po.planned_end_date,
+			pc.name AS pipe_name,
+			so.so_number AS so_number,
+			c.name AS customer_name,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'FABRICATION'         THEN pe.pipes_completed ELSE 0 END), 0) AS fabrication,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'FABRICATION_TESTING' THEN pe.pipes_completed ELSE 0 END), 0) AS fabrication_testing,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'MOULDING'            THEN pe.pipes_completed ELSE 0 END), 0) AS moulding,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'SPINNING'            THEN pe.pipes_completed ELSE 0 END), 0) AS spinning,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'DEMOULDING'          THEN pe.pipes_completed ELSE 0 END), 0) AS demoulding,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'CURING_1'            THEN pe.pipes_completed ELSE 0 END), 0) AS curing_1,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'CURING_2'            THEN pe.pipes_completed ELSE 0 END), 0) AS curing_2,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'WINDING'             THEN pe.pipes_completed ELSE 0 END), 0) AS winding,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'WINDING_2'           THEN pe.pipes_completed ELSE 0 END), 0) AS winding_2,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'COATING'             THEN pe.pipes_completed ELSE 0 END), 0) AS coating,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'COATING_2'           THEN pe.pipes_completed ELSE 0 END), 0) AS coating_2,
+			COALESCE(SUM(CASE WHEN pe.stage_type = 'FINAL_TESTING'       THEN pe.pipes_completed ELSE 0 END), 0) AS final_testing
+		FROM production_orders po
+		INNER JOIN pipe_configs pc ON pc.id = po.pipe_config_id
+		LEFT JOIN sales_orders so  ON so.id = po.sales_order_id
+		LEFT JOIN customers c      ON c.id  = so.customer_id
+		LEFT JOIN production_entries pe ON pe.production_order_id = po.id
+		WHERE po.status NOT IN ('CANCELLED', 'COMPLETED')
+		GROUP BY po.id, po.po_number, po.status, po.planned_qty, po.planned_end_date,
+		         pc.name, so.so_number, c.name
+		ORDER BY po.created_at DESC
+	`).Scan(&rows).Error
+	return rows, err
+}
+
 // PipeSummary aggregates production data per pipe type across all orders.
 type PipeSummary struct {
-	PipeConfigID   int    `json:"pipeConfigId"`
-	PipeName       string `json:"pipeName"`
-	DiameterMm     int    `json:"diameterMm"`
-	PressureClass  string `json:"pressureClass"`
-	TotalOrdered   int    `json:"totalOrdered"`
-	TotalFinished  int    `json:"totalFinished"`
-	TotalRejected  int    `json:"totalRejected"`
+	PipeConfigID  int    `json:"pipeConfigId"`
+	PipeName      string `json:"pipeName"`
+	DiameterMm    int    `json:"diameterMm"`
+	PressureClass string `json:"pressureClass"`
+	TotalOrdered  int    `json:"totalOrdered"`
+	TotalFinished int    `json:"totalFinished"`
+	TotalRejected int    `json:"totalRejected"`
 }
 
 // GetPipeSummary returns one row per pipe config with totals summed across all

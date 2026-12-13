@@ -94,6 +94,132 @@ const STAGE_COLS: { key: string; label: string; field: string; accent: string }[
   { key: 'FINAL_TESTING',       label: 'Final Test',   field: 'finalTesting',       accent: 'text-green-600'   },
 ]
 
+// ── Production Order Overview Table ──────────────────────────────────────────
+
+const ORDER_STATUS_TAG: Record<string, string> = {
+  DRAFT:       'bg-gray-100 text-gray-600',
+  PLANNED:     'bg-blue-100 text-blue-700',
+  IN_PROGRESS: 'bg-yellow-100 text-yellow-700',
+  ON_HOLD:     'bg-orange-100 text-orange-700',
+}
+
+function ProductionOrderTable({ selectedStage }: { selectedStage: string }) {
+  const { data: rows = [], isLoading } = useQuery({
+    queryKey: ['production-order-overview'],
+    queryFn: () => productionOrderApi.getOrderOverview().then(r => r.data.data ?? []),
+  })
+
+  if (isLoading || rows.length === 0) return null
+
+  return (
+    <div className="bg-white rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.07)] ring-1 ring-gray-100 overflow-hidden">
+      <div className="flex items-center gap-3 px-6 py-4 bg-gradient-to-r from-violet-600 to-blue-600">
+        <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0">
+          <BarChart3 size={16} className="text-white" />
+        </div>
+        <div>
+          <h2 className="text-sm font-bold text-white">Production Order Overview</h2>
+          <p className="text-xs text-blue-100 mt-0.5">Completed ✓ and due at each stage, order by order. Completion = pipes through Final Testing.</p>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-100">
+              <th className="sticky left-0 z-10 bg-gray-50 text-left px-4 py-3 text-[11px] font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap min-w-[230px]">
+                Production Order
+              </th>
+              <th className="text-center px-4 py-3 text-[11px] font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap min-w-[70px]">
+                Planned
+              </th>
+              <th className="text-left px-4 py-3 text-[11px] font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap min-w-[140px]">
+                Completion
+              </th>
+              {STAGE_COLS.map(s => (
+                <th
+                  key={s.key}
+                  className={`text-center px-3 py-3 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap min-w-[80px] ${
+                    selectedStage === s.key ? 'bg-violet-50 text-violet-600' : 'text-gray-500'
+                  }`}
+                >
+                  {s.label}
+                  {selectedStage === s.key && (
+                    <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-violet-500 align-middle" />
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row: any, idx: number) => {
+              const planned = row.plannedQty ?? 0
+              const finished = row.finalTesting ?? 0
+              const pct = planned > 0 ? Math.min(100, Math.round((finished / planned) * 100)) : 0
+              const bg = idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/30'
+              return (
+                <tr key={row.id} className={`border-t border-gray-50 ${bg} hover:bg-violet-50/20`}>
+                  <td className={`sticky left-0 z-10 px-4 py-3 ${bg}`}>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-gray-900 text-xs font-mono">{row.poNumber}</span>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${ORDER_STATUS_TAG[row.status] ?? 'bg-gray-100 text-gray-600'}`}>
+                        {String(row.status).replace('_', ' ')}
+                      </span>
+                    </div>
+                    {row.customerName && (
+                      <p className="text-xs font-bold text-[#0078D4] mt-0.5">{row.customerName}</p>
+                    )}
+                    <p className="text-[10px] text-gray-400 mt-0.5">
+                      {row.pipeName}{row.soNumber ? ` · ${row.soNumber}` : ''}
+                    </p>
+                  </td>
+
+                  <td className="px-4 py-3 text-center">
+                    <span className="font-bold text-gray-700 tabular-nums">{planned}</span>
+                  </td>
+
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 bg-gray-100 rounded-full h-2 min-w-[70px]">
+                        <div
+                          className={`h-2 rounded-full ${pct >= 100 ? 'bg-green-500' : 'bg-sky-500'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[11px] font-bold text-gray-700 tabular-nums w-9 text-right">{pct}%</span>
+                    </div>
+                    <p className="text-[10px] text-gray-400 mt-0.5 tabular-nums">{finished} / {planned} pipes</p>
+                  </td>
+
+                  {STAGE_COLS.map(s => {
+                    const done = (row[s.field] as number) ?? 0
+                    const due  = Math.max(0, planned - done)
+                    const isActiveStage = selectedStage === s.key
+                    return (
+                      <td key={s.key} className={`px-3 py-3 text-center ${isActiveStage ? 'bg-violet-50/40' : ''}`}>
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className={`tabular-nums font-semibold ${done > 0 ? 'text-green-600' : 'text-gray-200'}`}>
+                            {done > 0 ? `${done} ✓` : '—'}
+                          </span>
+                          <span className={`tabular-nums text-[10px] font-medium ${
+                            due === 0 ? 'text-gray-300' : due === planned ? 'text-red-500' : 'text-amber-600'
+                          }`}>
+                            {due === 0 ? 'done' : `${due} due`}
+                          </span>
+                        </div>
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 // ── Production Stage Overview Table ──────────────────────────────────────────
 
 function ProductionStageTable({ selectedStage }: { selectedStage: string }) {
@@ -2239,6 +2365,7 @@ export default function ProductionEntryPage() {
 
       {/* ── Stage Overview Table ───────────────────────────────────── */}
       <ProductionStageTable selectedStage={selectedStage} />
+      <ProductionOrderTable selectedStage={selectedStage} />
     </div>
   )
 }

@@ -78,6 +78,16 @@ func (h *ProductionOrderHandler) GetStageOverview(w http.ResponseWriter, r *http
 	util.SendSuccess(w, "Stage overview retrieved", rows)
 }
 
+// GET /api/production/order-overview
+func (h *ProductionOrderHandler) GetOrderOverview(w http.ResponseWriter, r *http.Request) {
+	rows, err := h.service.GetOrderOverview()
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+	util.SendSuccess(w, "Order overview retrieved", rows)
+}
+
 // GET /api/production/orders
 func (h *ProductionOrderHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 	page, size := util.ParsePagination(r)

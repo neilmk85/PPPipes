@@ -1816,6 +1816,10 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 		productionOrderHandler.GetStageOverview,
 		middleware.Authenticate(db),
 	))
+	mux.HandleFunc("GET /api/production/order-overview", middleware.Chain(
+		productionOrderHandler.GetOrderOverview,
+		middleware.Authenticate(db),
+	))
 
 	// ==================== PRODUCTION — ORDERS ====================
 	mux.HandleFunc("GET /api/production/orders", middleware.Chain(

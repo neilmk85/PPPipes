@@ -853,6 +853,8 @@ export const productionOrderApi = {
     api.get<ApiResponse<any>>('/production/all-stages-stock', { params }),
   getStageOverview: () =>
     api.get<ApiResponse<any>>('/production/stage-overview'),
+  getOrderOverview: () =>
+    api.get<ApiResponse<any>>('/production/order-overview'),
 }
 
 export const productionEntryApi = {
