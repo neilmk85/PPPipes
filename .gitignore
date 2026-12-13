@@ -42,3 +42,5 @@ Thumbs.db
 *.log
 tmp/
 mobile/.claude/
+go-backend/pppipes-backend
+go-backend/pppipes-backend-linux
