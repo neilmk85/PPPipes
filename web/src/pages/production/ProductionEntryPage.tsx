@@ -664,8 +664,13 @@ function OrderEntryCard({ pipeConfig, stage, data, onChange, onRemove, onStockUp
               {pipeConfig.diameterMm > 0 && <><span className="opacity-50">·</span><span>{pipeConfig.diameterMm}mm</span></>}
               {pipeConfig.pressureClass && <><span className="opacity-50">·</span><span>{pipeConfig.pressureClass}</span></>}
               {!isFirstStage && (
-                <span className="ml-1 bg-emerald-400/20 border border-emerald-300/30 text-emerald-200 font-semibold px-1.5 py-0.5 rounded-full text-[10px]">
-                  {availableAtPrior} available at {priorLabel ?? priorStageKey}
+                <span className={`ml-2 inline-flex items-center gap-1.5 font-bold px-3 py-1 rounded-full text-sm shadow-md ring-2 ${
+                  availableAtPrior > 0
+                    ? 'bg-emerald-500 text-white ring-emerald-200'
+                    : 'bg-amber-400 text-amber-950 ring-amber-200'
+                }`}>
+                  <span className="text-base font-extrabold tabular-nums">{availableAtPrior}</span>
+                  available at {priorLabel ?? priorStageKey}
                 </span>
               )}
             </p>
@@ -679,27 +684,6 @@ function OrderEntryCard({ pipeConfig, stage, data, onChange, onRemove, onStockUp
           <X size={15} />
         </button>
       </div>
-
-      {/* ── Prior stage banner ───────────────────────────────────────── */}
-      {!isFirstStage && priorLabel && stage && (
-        <div className={`flex items-center gap-3 px-5 py-3 border-b ${
-          availableAtPrior > 0
-            ? 'bg-blue-50/60 border-blue-100'
-            : 'bg-amber-50/60 border-amber-100'
-        }`}>
-          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${
-            availableAtPrior > 0 ? 'bg-blue-100' : 'bg-amber-100'
-          }`}>
-            <Info size={13} className={availableAtPrior > 0 ? 'text-blue-600' : 'text-amber-600'} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <span className={`text-xs font-semibold ${availableAtPrior > 0 ? 'text-blue-700' : 'text-amber-700'}`}>
-              Available at {priorLabel}:&nbsp;
-              <span className="text-sm font-extrabold tabular-nums">{availableAtPrior}</span> pipes
-            </span>
-          </div>
-        </div>
-      )}
 
       {/* ── Material Stock Warning Banner ─────────────────────────────── */}
       {MATERIAL_STAGES.includes(stage) && stageMaterials.length > 0 && limitingMat && (
