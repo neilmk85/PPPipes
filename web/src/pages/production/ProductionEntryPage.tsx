@@ -632,7 +632,6 @@ function OrderEntryCard({ pipeConfig, stage, data, onChange, onRemove, onStockUp
 
   const meta = STAGE_META[stage]
 
-  const StageIcon = meta?.icon
 
   return (
     <div className="bg-white rounded-2xl shadow-[0_4px_24px_rgba(109,40,217,0.10)] ring-1 ring-violet-100 overflow-hidden">
@@ -646,12 +645,6 @@ function OrderEntryCard({ pipeConfig, stage, data, onChange, onRemove, onStockUp
           <span className="w-7 h-7 rounded-xl bg-white/15 border border-white/25 text-white text-xs font-bold flex items-center justify-center shrink-0">
             {index + 1}
           </span>
-          {/* stage icon pill */}
-          {StageIcon && (
-            <span className="w-7 h-7 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-              <StageIcon size={14} className="text-white/90" />
-            </span>
-          )}
           <div>
             <div className="flex items-center gap-2 mb-0.5">
               <Layers size={13} className="text-white/70 shrink-0" />
@@ -659,21 +652,24 @@ function OrderEntryCard({ pipeConfig, stage, data, onChange, onRemove, onStockUp
                 Entry Data · {totalOrders} order{totalOrders !== 1 ? 's' : ''}
               </p>
             </div>
-            <p className="text-xs text-blue-100 mt-0.5 flex items-center gap-1.5">
-              <span className="font-semibold">{pipeConfig.name}</span>
-              {pipeConfig.diameterMm > 0 && <><span className="opacity-50">·</span><span>{pipeConfig.diameterMm}mm</span></>}
-              {pipeConfig.pressureClass && <><span className="opacity-50">·</span><span>{pipeConfig.pressureClass}</span></>}
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span className="text-lg sm:text-xl font-extrabold text-white leading-tight tracking-tight">{pipeConfig.name}</span>
+              {(pipeConfig.diameterMm > 0 || pipeConfig.pressureClass) && (
+                <span className="text-sm font-medium text-blue-100/90">
+                  {[pipeConfig.diameterMm > 0 ? `${pipeConfig.diameterMm}mm` : null, pipeConfig.pressureClass].filter(Boolean).join(' · ')}
+                </span>
+              )}
               {!isFirstStage && (
-                <span className={`ml-2 inline-flex items-center gap-1.5 font-bold px-3 py-1 rounded-full text-sm shadow-md ring-2 ${
+                <span className={`inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-full text-xs shadow ring-2 ${
                   availableAtPrior > 0
                     ? 'bg-emerald-500 text-white ring-emerald-200'
                     : 'bg-amber-400 text-amber-950 ring-amber-200'
                 }`}>
-                  <span className="text-base font-extrabold tabular-nums">{availableAtPrior}</span>
+                  <span className="text-sm font-extrabold tabular-nums">{availableAtPrior}</span>
                   available at {priorLabel ?? priorStageKey}
                 </span>
               )}
-            </p>
+            </div>
           </div>
         </div>
         <button
