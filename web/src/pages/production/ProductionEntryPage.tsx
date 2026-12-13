@@ -1704,6 +1704,18 @@ export default function ProductionEntryPage() {
 
   const pipeConfigs: any[] = allConfigsData ?? []
 
+  // Pipes available at the prior stage (same data the pipe-type picker uses).
+  const { data: stageWipBulk } = useQuery({
+    queryKey: ['stage-wip-bulk', selectedStage],
+    queryFn: () => productionEntryApi.getStageWipBulk(selectedStage).then(r => r.data.data ?? []),
+    enabled: Boolean(selectedStage),
+  })
+  const noPipesAvailable = useMemo(() => {
+    if (!selectedStage || selectedStage === 'FABRICATION' || selectedIds.length === 0 || !stageWipBulk) return false
+    const avail = Object.fromEntries((stageWipBulk as { pipeConfigId: number; available: number }[]).map(w => [w.pipeConfigId, w.available]))
+    return selectedIds.every(id => (avail[id] ?? 0) <= 0)
+  }, [selectedStage, selectedIds, stageWipBulk])
+
   function toggleOrder(id: number) {
     setSelectedIds(prev => {
       if (prev.includes(id)) return prev.filter(x => x !== id)
@@ -2230,11 +2242,15 @@ export default function ProductionEntryPage() {
                 <p className="text-xs text-gray-400 mt-0.5">
                   Stage: <span className="text-violet-600 font-medium">{PROD_STAGES.find(s => s.key === selectedStage)?.label}</span>
                 </p>
+                {noPipesAvailable && (
+                  <p className="text-xs text-red-500 font-medium mt-1">No pipes available at the prior stage — nothing to save.</p>
+                )}
               </div>
               <button
                 type="submit"
-                disabled={createMut.isPending}
-                className="inline-flex items-center gap-2 bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-700 hover:to-blue-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl font-semibold shadow-md shadow-violet-200 transition-all"
+                disabled={createMut.isPending || noPipesAvailable}
+                title={noPipesAvailable ? 'No pipes available at the prior stage' : undefined}
+                className="inline-flex items-center gap-2 bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-700 hover:to-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-2.5 rounded-xl font-semibold shadow-md shadow-violet-200 transition-all"
               >
                 <Save size={16} />
                 {createMut.isPending ? 'Saving…' : `Save ${selectedIds.length} Entr${selectedIds.length !== 1 ? 'ies' : 'y'}`}
