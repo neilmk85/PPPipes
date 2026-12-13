@@ -122,9 +122,9 @@ export default function ProductionOrderDetailPage() {
           </div>
           <p className="text-sm text-gray-500">{order.pipeConfig?.name}</p>
           {order.salesOrder?.customer?.name && (
-            <p className="text-sm text-gray-700 mt-0.5">
-              Customer: <span className="font-semibold">{order.salesOrder.customer.name}</span>
-              {order.salesOrder.soNumber && <span className="text-gray-400"> · {order.salesOrder.soNumber}</span>}
+            <p className="text-base mt-1 text-gray-500">
+              Customer: <span className="text-lg font-bold text-violet-700">{order.salesOrder.customer.name}</span>
+              {order.salesOrder.soNumber && <span className="text-sm text-gray-400"> · {order.salesOrder.soNumber}</span>}
             </p>
           )}
         </div>
