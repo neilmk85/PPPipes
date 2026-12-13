@@ -648,7 +648,7 @@ export default function ProductionOrdersPage() {
 
                   <td className="px-6 py-3.5">
                     {o.salesOrder?.customer?.name ? (
-                      <span className="text-sm font-bold text-violet-700">{o.salesOrder.customer.name}</span>
+                      <span className="text-sm font-bold text-[#0078D4]">{o.salesOrder.customer.name}</span>
                     ) : (
                       <span className="text-xs text-gray-300">—</span>
                     )}
