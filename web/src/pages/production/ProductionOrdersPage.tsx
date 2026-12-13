@@ -36,7 +36,7 @@ function StatusBadge({ status }: { status: string }) {
 // ── Sort types ────────────────────────────────────────────────────────────────
 
 type SortDir = 'asc' | 'desc' | null
-type SortKey = 'poNumber' | 'pipeName' | 'plannedQty' | 'status' | 'plannedStartDate' | 'plannedEndDate' | 'soNumber'
+type SortKey = 'poNumber' | 'pipeName' | 'plannedQty' | 'status' | 'plannedStartDate' | 'plannedEndDate' | 'soNumber' | 'customer'
 
 interface SortState {
   key: SortKey | null
@@ -94,6 +94,7 @@ function getValue(o: any, key: SortKey): any {
     case 'plannedStartDate': return o.plannedStartDate ? new Date(o.plannedStartDate).getTime() : 0
     case 'plannedEndDate':   return o.plannedEndDate   ? new Date(o.plannedEndDate).getTime()   : 0
     case 'soNumber':         return o.salesOrder?.soNumber ?? ''
+    case 'customer':         return o.salesOrder?.customer?.name ?? ''
   }
 }
 
@@ -325,7 +326,8 @@ export default function ProductionOrdersPage() {
       const matchSearch = (
         o.poNumber?.toLowerCase().includes(q) ||
         o.pipeConfig?.name?.toLowerCase().includes(q) ||
-        o.salesOrder?.soNumber?.toLowerCase().includes(q)
+        o.salesOrder?.soNumber?.toLowerCase().includes(q) ||
+        o.salesOrder?.customer?.name?.toLowerCase().includes(q)
       )
       if (!matchSearch) return false
     }
@@ -538,6 +540,7 @@ export default function ProductionOrdersPage() {
               <Th label="Planned Start" sortKey="plannedStartDate" align="center" {...thProps} />
               <Th label="Planned End"   sortKey="plannedEndDate"   align="center" {...thProps} />
               <Th label="Sales Order"   sortKey="soNumber"         align="left"   {...thProps} />
+              <Th label="Customer"      sortKey="customer"         align="left"   {...thProps} />
               <th className="px-5 py-3 w-10" />
             </tr>
           </thead>
@@ -552,7 +555,7 @@ export default function ProductionOrdersPage() {
               ))
             ) : orders.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-6 py-16 text-center">
+                <td colSpan={9} className="px-6 py-16 text-center">
                   <Factory size={32} className="text-gray-200 mx-auto mb-3" />
                   <p className="text-sm font-semibold text-gray-400">No production orders found</p>
                   <button
@@ -643,6 +646,14 @@ export default function ProductionOrdersPage() {
                     )}
                   </td>
 
+                  <td className="px-6 py-3.5">
+                    {o.salesOrder?.customer?.name ? (
+                      <span className="text-xs font-semibold text-gray-700">{o.salesOrder.customer.name}</span>
+                    ) : (
+                      <span className="text-xs text-gray-300">—</span>
+                    )}
+                  </td>
+
                   <td className="px-3 py-3.5" onClick={e => e.stopPropagation()}>
                     <div className="flex items-center gap-1.5">
                       {isInProgress && (
@@ -683,7 +694,7 @@ export default function ProductionOrdersPage() {
                 <td className="px-6 py-3 text-center text-sm font-bold text-gray-900 tabular-nums">
                   {orders.reduce((s: number, o: any) => s + (o.plannedQty ?? 0), 0).toLocaleString()}
                 </td>
-                <td colSpan={5} />
+                <td colSpan={6} />
               </tr>
             </tfoot>
           )}

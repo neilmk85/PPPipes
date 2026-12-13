@@ -455,6 +455,7 @@ func (s *ProductionOrderService) GetAll(outletID, soID, pipeConfigID *int, statu
 	err := q.
 		Preload("PipeConfig").
 		Preload("SalesOrder").
+		Preload("SalesOrder.Customer").
 		Order("created_at DESC").
 		Offset(page * size).Limit(size).
 		Find(&orders).Error
@@ -469,6 +470,7 @@ func (s *ProductionOrderService) GetByID(id int) (*models.ProductionOrder, error
 		Preload("PipeConfig.Materials.MaterialProduct").
 		Preload("Outlet").
 		Preload("SalesOrder").
+		Preload("SalesOrder.Customer").
 		First(&order, id).Error
 	if err == gorm.ErrRecordNotFound {
 		return nil, &util.ResourceNotFoundException{Message: fmt.Sprintf("Production order %d not found", id)}
