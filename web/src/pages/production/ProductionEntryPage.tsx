@@ -653,7 +653,7 @@ function OrderEntryCard({ pipeConfig, stage, data, onChange, onRemove, onStockUp
               </p>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span className="text-lg sm:text-xl font-medium text-white leading-tight tracking-wide">{pipeConfig.name}</span>
+              <span className="text-lg sm:text-xl font-medium text-white leading-tight">{pipeConfig.name}</span>
               {!isFirstStage && (
                 <span className={`inline-flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-full text-xs shadow ring-2 ${
                   availableAtPrior > 0
