@@ -56,6 +56,7 @@ import PurchasesPage from '@/pages/purchases/PurchasesPage'
 import IncentivesPage from '@/pages/incentives/IncentivesPage'
 import StaffPage from '@/pages/staff/StaffPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
+import HelpPage from '@/pages/help/HelpPage'
 import ActivityLogsPage from '@/pages/activity/ActivityLogsPage'
 import ExpensesPage from '@/pages/expenses/ExpensesPage'
 import ExpenseCategoriesPage from '@/pages/expenses/ExpenseCategoriesPage'
@@ -238,6 +239,7 @@ export default function App() {
           <Route path="/incentives" element={<ProtectedRoute><IncentivesPage /></ProtectedRoute>} />
           <Route path="/staff" element={<ProtectedRoute><StaffPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+          <Route path="/help" element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
           <Route path="/activity-logs" element={<ProtectedRoute><ActivityLogsPage /></ProtectedRoute>} />
           <Route path="/expenses" element={<ProtectedRoute><ExpensesPage /></ProtectedRoute>} />
           <Route path="/expenses/categories" element={<ProtectedRoute><ExpenseCategoriesPage /></ProtectedRoute>} />

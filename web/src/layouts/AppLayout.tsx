@@ -5,7 +5,7 @@ import {
   Tag, ArrowLeftRight, TrendingUp, ChevronLeft, ChevronRight,
   Store, FileText, Boxes, ShoppingBag,
   Building2, PackageCheck, Receipt, CreditCard, FileX,
-  Wallet, RotateCcw, Truck, Trophy, UserCog, LineChart, ArrowRight, Activity,
+  HelpCircle, Wallet, RotateCcw, Truck, Trophy, UserCog, LineChart, ArrowRight, Activity,
   Factory, ClipboardList, PenLine, Settings2, Layers, Cpu, DollarSign, BarChart2,
   LayoutDashboard, Briefcase, FileBarChart2, ClipboardCheck, BookOpen, PackageSearch, Hash, Wrench, HardHat, ShieldCheck, Trash2,
   MapPinOff, MapPin,
@@ -161,6 +161,7 @@ const navEntries: NavEntry[] = [
   },
   { path: '/activity-logs', icon: <Activity size={18} />, label: 'Activity Logs', permission: 'VIEW_ACTIVITY_LOGS' },
   { path: '/settings',      icon: <Settings size={18} />, label: 'Settings',      permission: 'MANAGE_SETTINGS' },
+  { path: '/help',          icon: <HelpCircle size={18} />, label: 'Help Guide' },
   { path: '/site', icon: <Building2 size={18} />, label: 'Site', highlight: true },
 ]
 
