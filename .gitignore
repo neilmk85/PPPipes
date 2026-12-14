@@ -44,5 +44,5 @@ tmp/
 mobile/.claude/
 go-backend/pppipes-backend
 go-backend/pppipes-backend-linux
-web/public/PCCP_ERP_Help_Guide.pdf
-web/public/PCCP_ERP_Help_Guide.html
+web/public/guidance/PCCP_ERP_Help_Guide.pdf
+web/public/guidance/PCCP_ERP_Help_Guide.html

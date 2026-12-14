@@ -20,7 +20,7 @@ for f in ${(f)FILES}; do
     -e "s/PP Pipes/PCCP Factory/g" \
     -e "s/system\.pppipeproducts\.com/erp.tvaksa.com/g" "$f"
 done
-python3 /Users/nilesh/development/PPPipesProducts/scripts/help/build_help.py --pdf "$OUT/public" --name "$NAME" | tail -1
-rm -f "$OUT/public/PCCP_ERP_Help_Guide.html"
+python3 /Users/nilesh/development/PPPipesProducts/scripts/help/build_help.py --pdf "$OUT/public/guidance" --name "$NAME" | tail -1
+rm -f "$OUT/public/guidance/PCCP_ERP_Help_Guide.html"
 npm run build 2>&1 | tail -2
 echo "leftovers:"; grep -rIn -e "P&P" -e "P&amp;P" -e "PP Pipe" src index.html | head || true
