@@ -832,15 +832,15 @@ func (h *BusinessHandler) GetSiloSummary(w http.ResponseWriter, r *http.Request)
 	}
 
 	spinningConsumed := cementConsumedMT("SPINNING", nil)
-	coatingConsumed  := cementConsumedMT("COATING", silo3ResetAt)
+	coatingConsumed := cementConsumedMT("COATING", silo3ResetAt)
 
 	type SiloStat struct {
-		SiloNumber  int     `json:"siloNumber"`
-		Label       string  `json:"label"`
-		Stage       string  `json:"stage"`
-		TotalFilledMT   float64 `json:"totalFilledMt"`
-		ConsumedMT      float64 `json:"consumedMt"`
-		BalanceMT       float64 `json:"balanceMt"`
+		SiloNumber    int     `json:"siloNumber"`
+		Label         string  `json:"label"`
+		Stage         string  `json:"stage"`
+		TotalFilledMT float64 `json:"totalFilledMt"`
+		ConsumedMT    float64 `json:"consumedMt"`
+		BalanceMT     float64 `json:"balanceMt"`
 	}
 
 	// Distribute spinning consumption across Silo 1+2 proportional to fills,
@@ -859,25 +859,25 @@ func (h *BusinessHandler) GetSiloSummary(w http.ResponseWriter, r *http.Request)
 
 	summary := []SiloStat{
 		{
-			SiloNumber: 1,
-			Label:      "Silo 1",
-			Stage:      "SPINNING",
+			SiloNumber:    1,
+			Label:         "Silo 1",
+			Stage:         "SPINNING",
 			TotalFilledMT: s1Filled,
 			ConsumedMT:    s1Consumed,
 			BalanceMT:     s1Filled - s1Consumed,
 		},
 		{
-			SiloNumber: 2,
-			Label:      "Silo 2",
-			Stage:      "SPINNING",
+			SiloNumber:    2,
+			Label:         "Silo 2",
+			Stage:         "SPINNING",
 			TotalFilledMT: s2Filled,
 			ConsumedMT:    s2Consumed,
 			BalanceMT:     s2Filled - s2Consumed,
 		},
 		{
-			SiloNumber: 3,
-			Label:      "Silo 3",
-			Stage:      "COATING",
+			SiloNumber:    3,
+			Label:         "Silo 3",
+			Stage:         "COATING",
 			TotalFilledMT: filledMT[3],
 			ConsumedMT:    coatingConsumed,
 			BalanceMT:     filledMT[3] - coatingConsumed,
@@ -885,9 +885,9 @@ func (h *BusinessHandler) GetSiloSummary(w http.ResponseWriter, r *http.Request)
 	}
 
 	type resp struct {
-		Silos            []SiloStat `json:"silos"`
-		SpinningConsumedMT float64  `json:"spinningConsumedMt"`
-		CoatingConsumedMT  float64  `json:"coatingConsumedMt"`
+		Silos              []SiloStat `json:"silos"`
+		SpinningConsumedMT float64    `json:"spinningConsumedMt"`
+		CoatingConsumedMT  float64    `json:"coatingConsumedMt"`
 	}
 	util.SendSuccess(w, "Silo summary retrieved", resp{
 		Silos:              summary,
@@ -1653,12 +1653,29 @@ func (h *BusinessHandler) ListPDIs(w http.ResponseWriter, r *http.Request) {
 	util.SendSuccess(w, "PDI entries retrieved", rows)
 }
 
+// canonicalPipeName makes sure a PDI / loading pipe name carries its length
+// ("PCCP 1700mm 8.5kg" -> "PCCP 1700mm 8.5kg 5.25m"). Names that already end in
+// a length, or that match no pipe config (e.g. third-party pipes), are unchanged.
+func (h *BusinessHandler) canonicalPipeName(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" || strings.HasSuffix(name, " 5.25m") || strings.HasSuffix(name, " 6.46m") {
+		return name
+	}
+	var count int64
+	h.db.Table("pipe_configs").Where("name = ?", name+" 5.25m").Count(&count)
+	if count > 0 {
+		return name + " 5.25m"
+	}
+	return name
+}
+
 func (h *BusinessHandler) CreatePDI(w http.ResponseWriter, r *http.Request) {
 	var row models.PDI
 	if err := json.NewDecoder(r.Body).Decode(&row); err != nil {
 		util.SendError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
+	row.PipeName = h.canonicalPipeName(row.PipeName)
 	if err := h.db.Create(&row).Error; err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to create PDI entry")
 		return
@@ -1682,6 +1699,7 @@ func (h *BusinessHandler) UpdatePDI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row.ID = id
+	row.PipeName = h.canonicalPipeName(row.PipeName)
 	if err := h.db.Save(&row).Error; err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to update entry")
 		return
@@ -1742,10 +1760,10 @@ func (h *BusinessHandler) GetPDIBalance(w http.ResponseWriter, r *http.Request) 
 // that have not yet been PDI'd (purchased qty minus PDI qty where third_party is set).
 func (h *BusinessHandler) GetPurchasedPipePDIPending(w http.ResponseWriter, r *http.Request) {
 	type Row struct {
-		PipeName      string `json:"pipeName"`
-		PurchasedQty  int    `json:"purchasedQty"`
-		PdiDoneQty    int    `json:"pdiDoneQty"`
-		AvailableQty  int    `json:"availableQty"`
+		PipeName     string `json:"pipeName"`
+		PurchasedQty int    `json:"purchasedQty"`
+		PdiDoneQty   int    `json:"pdiDoneQty"`
+		AvailableQty int    `json:"availableQty"`
 	}
 	rows := []Row{}
 	err := h.db.Raw(`
@@ -1808,6 +1826,8 @@ func (h *BusinessHandler) CreateLoadingRecord(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	row.PipeName = h.canonicalPipeName(row.PipeName)
+
 	// Check PDI balance: PDI-cleared pipes + third-party purchased pipes, minus already loaded
 	var pdiBalance int
 	h.db.Raw(`
@@ -1860,6 +1880,7 @@ func (h *BusinessHandler) UpdateLoadingRecord(w http.ResponseWriter, r *http.Req
 		return
 	}
 	row.ID = id
+	row.PipeName = h.canonicalPipeName(row.PipeName)
 	if err := h.db.Save(&row).Error; err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to update loading record")
 		return
@@ -2117,10 +2138,10 @@ func (h *BusinessHandler) UpdateBusinessRateConfig(w http.ResponseWriter, r *htt
 	}
 
 	// Row exists — update only the rate fields
-	existing.SmallBedRate      = input.SmallBedRate
-	existing.LargeBedRate      = input.LargeBedRate
-	existing.LabourRatePerDay  = input.LabourRatePerDay
-	existing.OTRatePerHour     = input.OTRatePerHour
+	existing.SmallBedRate = input.SmallBedRate
+	existing.LargeBedRate = input.LargeBedRate
+	existing.LabourRatePerDay = input.LabourRatePerDay
+	existing.OTRatePerHour = input.OTRatePerHour
 	existing.FabricationRateKg = input.FabricationRateKg
 	if err := h.db.Save(&existing).Error; err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to save rate config")

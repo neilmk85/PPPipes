@@ -397,7 +397,7 @@ func (s *ProductionOrderService) GetAllStagesStock(fromDate, toDate string) ([]A
 			) AS curing2,
 			GREATEST(0,
 				COALESCE(SUM(CASE WHEN pe.stage_type = 'FINAL_TESTING' THEN pe.pipes_completed ELSE 0 END), 0) -
-				COALESCE((SELECT SUM(lr.quantity) FROM biz_loading_records lr WHERE lr.pipe_name = pc.name), 0)
+				COALESCE((SELECT SUM(lr.quantity) FROM biz_loading_records lr WHERE lr.pipe_name = pc.name OR (pc.length_m = 5.25 AND lr.pipe_name = REPLACE(pc.name, ' 5.25m', ''))), 0)
 			) AS final_testing
 		FROM pipe_configs pc
 		LEFT JOIN production_entries pe ON pe.pipe_config_id = pc.id
@@ -469,7 +469,7 @@ func (s *ProductionOrderService) GetIntermediateStock(fromDate, toDate string) (
 			) AS curing2,
 			GREATEST(0,
 				COALESCE(SUM(CASE WHEN pe.stage_type = 'FINAL_TESTING' THEN pe.pipes_completed ELSE 0 END), 0) -
-				COALESCE((SELECT SUM(lr.quantity) FROM biz_loading_records lr WHERE lr.pipe_name = pc.name), 0)
+				COALESCE((SELECT SUM(lr.quantity) FROM biz_loading_records lr WHERE lr.pipe_name = pc.name OR (pc.length_m = 5.25 AND lr.pipe_name = REPLACE(pc.name, ' 5.25m', ''))), 0)
 			) AS final_testing
 		FROM pipe_configs pc
 		LEFT JOIN production_entries pe ON pe.pipe_config_id = pc.id

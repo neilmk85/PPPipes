@@ -651,7 +651,7 @@ export default function PDIPage() {
           pipeName: r.product?.name ?? r.productName ?? '',
           available: Math.floor(parseFloat(r.quantityOnHand ?? 0)),
         }))
-        .filter((r: any) => r.pipeName)
+        .filter((r: any) => r.pipeName && / (5\.25|6\.46)m$/.test(r.pipeName))  // only pipes that carry a length
         .sort((a: any, b: any) => a.pipeName.localeCompare(b.pipeName))
     },
     staleTime: 2 * 60 * 1000,
