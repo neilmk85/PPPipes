@@ -3715,7 +3715,8 @@ class _VehicleItem {
   double quantity;
   double rate;
   String vendor;
-  _VehicleItem({this.enabled = false, this.rateType = 'per_day', this.quantity = 0, this.rate = 0, this.vendor = ''});
+  double diesel; // litres given to this vehicle; deducted from diesel stock
+  _VehicleItem({this.enabled = false, this.rateType = 'per_day', this.quantity = 0, this.rate = 0, this.vendor = '', this.diesel = 0});
 
   factory _VehicleItem.fromJson(Map<String, dynamic> j) => _VehicleItem(
         enabled: j['enabled'] == true,
@@ -3723,9 +3724,10 @@ class _VehicleItem {
         quantity: (j['quantity'] as num?)?.toDouble() ?? 0,
         rate: (j['rate'] as num?)?.toDouble() ?? 0,
         vendor: j['vendor']?.toString() ?? '',
+        diesel: double.tryParse(j['diesel']?.toString() ?? '') ?? 0,
       );
 
-  Map<String, dynamic> toJson() => {'enabled': enabled, 'rateType': rateType, 'quantity': quantity, 'rate': rate, 'vendor': vendor};
+  Map<String, dynamic> toJson() => {'enabled': enabled, 'rateType': rateType, 'quantity': quantity, 'rate': rate, 'vendor': vendor, 'diesel': diesel};
   double get amount => enabled ? quantity * rate : 0;
 }
 
@@ -4180,10 +4182,16 @@ class _ExtraVehicleCard extends StatelessWidget {
                       Text('₹${fmt.format(v.amount)}',
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ]),
-                    if (v.vendor.isNotEmpty)
+                    if (v.vendor.isNotEmpty || v.diesel > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 2, left: 2),
-                        child: Text(v.vendor, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        child: Text(
+                          [
+                            if (v.vendor.isNotEmpty) v.vendor,
+                            if (v.diesel > 0) 'Diesel ${v.diesel % 1 == 0 ? v.diesel.toInt() : v.diesel} L',
+                          ].join('  ·  '),
+                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
                       ),
                   ]),
                 );
@@ -4220,6 +4228,7 @@ class _ExtraVehicleSheetState extends State<_ExtraVehicleSheet> {
   final Map<String, TextEditingController> _qtyCtrl = {};
   final Map<String, TextEditingController> _rateCtrl = {};
   final Map<String, TextEditingController> _vendorCtrls = {};
+  final Map<String, TextEditingController> _dieselCtrl = {};
   final Map<String, bool> _showVendorSuggestions = {};
 
   @override
@@ -4235,6 +4244,7 @@ class _ExtraVehicleSheetState extends State<_ExtraVehicleSheet> {
             quantity: init.vehicles[k]?.quantity ?? 0,
             rate: init.vehicles[k]?.rate ?? 0,
             vendor: init.vehicles[k]?.vendor ?? '',
+            diesel: init.vehicles[k]?.diesel ?? 0,
           )}
         : _emptyVehicleMap();
     for (final k in _vehicleKeys) {
@@ -4242,6 +4252,7 @@ class _ExtraVehicleSheetState extends State<_ExtraVehicleSheet> {
       _qtyCtrl[k] = TextEditingController(text: v.quantity > 0 ? (v.quantity % 1 == 0 ? v.quantity.toInt().toString() : v.quantity.toString()) : '');
       _rateCtrl[k] = TextEditingController(text: v.rate > 0 ? v.rate.toStringAsFixed(2) : '');
       _vendorCtrls[k] = TextEditingController(text: v.vendor);
+      _dieselCtrl[k] = TextEditingController(text: v.diesel > 0 ? (v.diesel % 1 == 0 ? v.diesel.toInt().toString() : v.diesel.toString()) : '');
       _showVendorSuggestions[k] = false;
     }
   }
@@ -4252,6 +4263,7 @@ class _ExtraVehicleSheetState extends State<_ExtraVehicleSheet> {
     for (final c in _qtyCtrl.values) c.dispose();
     for (final c in _rateCtrl.values) c.dispose();
     for (final c in _vendorCtrls.values) c.dispose();
+    for (final c in _dieselCtrl.values) c.dispose();
     super.dispose();
   }
 
@@ -4273,11 +4285,20 @@ class _ExtraVehicleSheetState extends State<_ExtraVehicleSheet> {
         return;
       }
     }
+    // Diesel (litres) must be a number of 0 or more
+    for (final k in _vehicleKeys) {
+      final d = _dieselCtrl[k]!.text.trim();
+      if (_vehicles[k]!.enabled && d.isNotEmpty && !((double.tryParse(d) ?? -1) >= 0)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enter a valid diesel quantity (litres) for ${_vehicleLabels[k] ?? k}')));
+        return;
+      }
+    }
     // sync text controllers to model
     for (final k in _vehicleKeys) {
       _vehicles[k]!.quantity = double.tryParse(_qtyCtrl[k]!.text.trim()) ?? 0;
       _vehicles[k]!.rate = double.tryParse(_rateCtrl[k]!.text.trim()) ?? 0;
       _vehicles[k]!.vendor = _vendorCtrls[k]!.text.trim();
+      _vehicles[k]!.diesel = double.tryParse(_dieselCtrl[k]!.text.trim()) ?? 0;
     }
     setState(() => _saving = true);
     try {
@@ -4296,7 +4317,9 @@ class _ExtraVehicleSheetState extends State<_ExtraVehicleSheet> {
       if (mounted) Navigator.pop(context);
     } catch (e) {
       setState(() => _saving = false);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      final data = e is DioException ? e.response?.data : null;
+      final serverMsg = data is Map ? data['message']?.toString() : null;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(serverMsg ?? 'Error: $e')));
     }
   }
 
@@ -4442,6 +4465,19 @@ class _ExtraVehicleSheetState extends State<_ExtraVehicleSheet> {
                                   onChanged: (_) => setState(() {}),
                                 )),
                               ]),
+                              const SizedBox(height: 8),
+                              // Diesel given to this vehicle (litres) - deducted from diesel stock
+                              TextField(
+                                controller: _dieselCtrl[k],
+                                decoration: const InputDecoration(
+                                  labelText: 'Diesel (litres)',
+                                  helperText: 'Deducted from diesel stock',
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                  isDense: true,
+                                ),
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              ),
                             ]),
                           ),
                         ]),

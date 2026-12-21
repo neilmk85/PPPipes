@@ -15,6 +15,7 @@ interface VehicleItem {
   quantity: string
   rate:     string
   vendor:   string
+  diesel:   string   // litres given to this vehicle; deducted from diesel inventory
 }
 
 const VEHICLE_KEYS = ['crane', 'jcb', 'tractor', 'excavator', 'tipper', 'selfLoader', 'generator', 'transitMixer'] as const
@@ -43,7 +44,7 @@ interface ExtraVehiclesEntry {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function emptyVehicle(): VehicleItem {
-  return { enabled: false, rateType: 'per_day', quantity: '', rate: '', vendor: '' }
+  return { enabled: false, rateType: 'per_day', quantity: '', rate: '', vendor: '', diesel: '' }
 }
 function emptyVehicleMap(): VehicleMap {
   return Object.fromEntries(VEHICLE_KEYS.map(k => [k, emptyVehicle()])) as VehicleMap
@@ -53,6 +54,13 @@ function calcAmount(v: VehicleItem) {
   const qty  = parseFloat(v.quantity) || 0
   const rate = parseFloat(v.rate)     || 0
   return qty * rate
+}
+function calcDiesel(v: VehicleItem) {
+  if (!v.enabled) return 0
+  return parseFloat(v.diesel) || 0
+}
+function totalDiesel(entry: ExtraVehiclesEntry) {
+  return VEHICLE_KEYS.reduce((s, k) => s + calcDiesel(entry.vehicles[k]), 0)
 }
 function totalAmount(entry: ExtraVehiclesEntry) {
   return VEHICLE_KEYS.reduce((s, k) => s + calcAmount(entry.vehicles[k]), 0)
@@ -270,7 +278,7 @@ function Checkbox({ checked, onChange }: { checked: boolean; onChange: () => voi
 }
 
 // ─── Add / Edit Modal ─────────────────────────────────────────────────────────
-interface VehicleFieldError { qty?: string; rate?: string; vendor?: string }
+interface VehicleFieldError { qty?: string; rate?: string; vendor?: string; diesel?: string }
 interface FormErrors {
   date?:          string
   vehicles?:      string
@@ -302,8 +310,8 @@ function EntryModal({ initial, onSave, onClose, vendorSuggestions }: {
 
   const setVehicleField = (key: VehicleKey, field: keyof VehicleItem, value: any) => {
     setVehicles(v => ({ ...v, [key]: { ...v[key], [field]: value } }))
-    if (field === 'quantity' || field === 'rate' || field === 'vendor') {
-      const errKey = field === 'quantity' ? 'qty' : field === 'rate' ? 'rate' : 'vendor'
+    if (field === 'quantity' || field === 'rate' || field === 'vendor' || field === 'diesel') {
+      const errKey = field === 'quantity' ? 'qty' : field === 'rate' ? 'rate' : field === 'diesel' ? 'diesel' : 'vendor'
       setErrors(prev => {
         if (!prev.vehicleFields?.[key]?.[errKey as keyof VehicleFieldError]) return prev
         const vf = { ...prev.vehicleFields, [key]: { ...prev.vehicleFields[key] } }
@@ -347,6 +355,7 @@ function EntryModal({ initial, onSave, onClose, vendorSuggestions }: {
         if (!v.vendor.trim())                           fe.vendor = 'Vendor required'
         if (!v.quantity || parseFloat(v.quantity) <= 0) fe.qty    = 'Qty required'
         if (!v.rate     || parseFloat(v.rate)     <= 0) fe.rate   = 'Rate required'
+        if ((v.diesel ?? '') !== '' && !(parseFloat(v.diesel) >= 0)) fe.diesel = 'Diesel must be 0 or more litres'
         if (Object.keys(fe).length) vf[k] = fe
       }
       if (Object.keys(vf).length) newErrors.vehicleFields = vf
@@ -450,7 +459,7 @@ function EntryModal({ initial, onSave, onClose, vendorSuggestions }: {
                   const dis    = !v.enabled
                   const amount = calcAmount(v)
                   const ve     = errors.vehicleFields?.[key]
-                  const hasErr = !!(ve?.qty || ve?.rate || ve?.vendor)
+                  const hasErr = !!(ve?.qty || ve?.rate || ve?.vendor || ve?.diesel)
 
                   return (
                     <div key={key}>
@@ -496,21 +505,34 @@ function EntryModal({ initial, onSave, onClose, vendorSuggestions }: {
                           className={inputCls(dis, !!ve?.rate)} />
                       </div>
 
-                      {/* Per-vehicle vendor field — shown when enabled */}
+                      {/* Per-vehicle vendor + diesel — shown when enabled */}
                       {v.enabled && (
-                        <div className="mt-1 ml-7 mr-1">
-                          <div className={ve?.vendor ? 'ring-1 ring-red-400 rounded-xl' : ''}>
-                            <VendorAutocomplete
-                              value={v.vendor}
-                              onChange={val => setVehicleField(key, 'vendor', val)}
-                              suggestions={vendorSuggestions}
-                            />
+                        <div className="mt-1 ml-7 mr-1 flex items-start gap-2">
+                          <div className="flex-1 min-w-0">
+                            <div className={ve?.vendor ? 'ring-1 ring-red-400 rounded-xl' : ''}>
+                              <VendorAutocomplete
+                                value={v.vendor}
+                                onChange={val => setVehicleField(key, 'vendor', val)}
+                                suggestions={vendorSuggestions}
+                              />
+                            </div>
+                            {ve?.vendor && (
+                              <p className="flex items-center gap-1 mt-0.5 text-[11px] text-red-500">
+                                <AlertTriangle size={10} /> {ve.vendor}
+                              </p>
+                            )}
                           </div>
-                          {ve?.vendor && (
-                            <p className="flex items-center gap-1 mt-0.5 text-[11px] text-red-500">
-                              <AlertTriangle size={10} /> {ve.vendor}
-                            </p>
-                          )}
+                          <div className="w-[150px] shrink-0">
+                            <input type="number" min="0" step="0.1" placeholder="Diesel (L)"
+                              value={v.diesel ?? ''}
+                              onChange={e => setVehicleField(key, 'diesel', e.target.value)}
+                              className={inputCls(false, !!ve?.diesel)} />
+                            {ve?.diesel && (
+                              <p className="flex items-center gap-1 mt-0.5 text-[11px] text-red-500">
+                                <AlertTriangle size={10} /> {ve.diesel}
+                              </p>
+                            )}
+                          </div>
                         </div>
                       )}
 
@@ -646,7 +668,7 @@ export default function ExtraVehiclesPage() {
       setEntries(prev => [created, ...prev])
       setShowAdd(false)
       toast.success('Entry added')
-    } catch { toast.error('Failed to add entry') }
+    } catch (err: any) { toast.error(err?.response?.data?.message ?? 'Failed to add entry') }
   }
   const handleEdit = async (data: Omit<ExtraVehiclesEntry, 'id' | 'createdAt' | 'updatedAt'>) => {
     try {
@@ -656,7 +678,7 @@ export default function ExtraVehiclesPage() {
       setEntries(prev => prev.map(e => e.id === editing!.id ? updated : e))
       setEditing(null)
       toast.success('Entry updated')
-    } catch { toast.error('Failed to update entry') }
+    } catch (err: any) { toast.error(err?.response?.data?.message ?? 'Failed to update entry') }
   }
   const handleDelete = async () => {
     try {
@@ -664,7 +686,7 @@ export default function ExtraVehiclesPage() {
       setEntries(prev => prev.filter(e => e.id !== deleting!.id))
       setDeleting(null)
       toast.success('Entry deleted')
-    } catch { toast.error('Failed to delete entry') }
+    } catch (err: any) { toast.error(err?.response?.data?.message ?? 'Failed to delete entry') }
   }
 
   return (
@@ -711,6 +733,7 @@ export default function ExtraVehiclesPage() {
               <th className="px-5 py-4 text-center text-xs font-bold text-white uppercase tracking-wider">Rate Type</th>
               <th className="px-5 py-4 text-right  text-xs font-bold text-white uppercase tracking-wider">Qty</th>
               <th className="px-5 py-4 text-right  text-xs font-bold text-white uppercase tracking-wider">Rate (₹)</th>
+              <th className="px-5 py-4 text-right  text-xs font-bold text-white uppercase tracking-wider">Diesel (L)</th>
               <th className="px-5 py-4 text-right  text-xs font-bold text-white uppercase tracking-wider">Total (₹)</th>
               <th className="px-5 py-4 text-left   text-xs font-bold text-white uppercase tracking-wider">Notes</th>
               <th className="px-5 py-4 text-center text-xs font-bold text-white uppercase tracking-wider">Action</th>
@@ -719,7 +742,7 @@ export default function ExtraVehiclesPage() {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-6 py-16 text-center">
+                <td colSpan={10} className="px-6 py-16 text-center">
                   <Car size={32} className="text-gray-200 mx-auto mb-3" />
                   <p className="text-sm font-medium text-gray-400">{entries.length === 0 ? 'No entries yet' : 'No entries for selected date range'}</p>
                   <p className="text-xs text-gray-300 mt-1">{entries.length === 0 ? 'Click "Add Entry" to get started' : 'Try adjusting the date filter'}</p>
@@ -773,6 +796,13 @@ export default function ExtraVehiclesPage() {
                         <span className="text-sm font-medium text-gray-500 tabular-nums">{fmtCur(parseFloat(v.rate) || 0)}</span>
                       </td>
 
+                      {/* Diesel (litres) */}
+                      <td className={`px-5 py-3.5 text-right ${topBorder}`}>
+                        <span className="text-sm font-medium text-gray-500 tabular-nums">
+                          {calcDiesel(v) > 0 ? calcDiesel(v).toLocaleString('en-IN') : '—'}
+                        </span>
+                      </td>
+
                       {/* Total */}
                       <td className={`px-5 py-3.5 text-right ${topBorder}`}>
                         <span className="text-sm font-bold text-gray-900 tabular-nums">{fmtCur(amt)}</span>
@@ -811,6 +841,11 @@ export default function ExtraVehiclesPage() {
             <tfoot>
               <tr className="border-t-2 border-gray-200 bg-gray-50/50">
                 <td colSpan={6} className="px-5 py-3.5 text-xs font-extrabold text-violet-600 uppercase tracking-widest">Grand Total</td>
+                <td className="px-5 py-3.5 text-right">
+                  <span className="text-sm font-bold text-gray-700 tabular-nums">
+                    {filtered.reduce((sum, e) => sum + totalDiesel(e), 0).toLocaleString('en-IN')} L
+                  </span>
+                </td>
                 <td className="px-5 py-3.5 text-right">
                   <span className="text-base font-extrabold text-gray-900 tabular-nums">
                     {fmtCur(grandTotal)}

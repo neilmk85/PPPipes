@@ -1266,14 +1266,59 @@ func (h *BusinessHandler) ListExtraVehicles(w http.ResponseWriter, r *http.Reque
 	util.SendSuccess(w, "Extra vehicles retrieved", rows)
 }
 
+// extraVehicleDiesel returns the total diesel (litres) given to the enabled vehicles
+// of an extra-vehicles entry. The vehicles column is a JSON object keyed by vehicle,
+// each item carrying an optional "diesel" litres value (string or number).
+// A negative value is reported as an error.
+func extraVehicleDiesel(vehiclesJSON string) (float64, error) {
+	if strings.TrimSpace(vehiclesJSON) == "" {
+		return 0, nil
+	}
+	var items map[string]map[string]interface{}
+	if err := json.Unmarshal([]byte(vehiclesJSON), &items); err != nil {
+		return 0, nil
+	}
+	total := 0.0
+	for _, it := range items {
+		if en, _ := it["enabled"].(bool); !en {
+			continue
+		}
+		var litres float64
+		switch d := it["diesel"].(type) {
+		case string:
+			litres = parseDieselLitres(d)
+		case float64:
+			litres = d
+		}
+		if litres < 0 {
+			return 0, &util.BusinessException{StatusCode: http.StatusBadRequest, Message: "Diesel litres cannot be negative"}
+		}
+		total += litres
+	}
+	return total, nil
+}
+
 func (h *BusinessHandler) CreateExtraVehicle(w http.ResponseWriter, r *http.Request) {
 	var row models.ExtraVehicle
 	if err := json.NewDecoder(r.Body).Decode(&row); err != nil {
 		util.SendError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if err := h.db.Create(&row).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to create extra vehicle entry")
+	diesel, err := extraVehicleDiesel(row.Vehicles)
+	if err != nil {
+		txError(w, err, "Invalid diesel quantity")
+		return
+	}
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		if diesel > 0 {
+			return adjustDieselInventory(tx, -diesel, "Extra vehicle diesel", "EXTRA_VEHICLE", uint(row.ID))
+		}
+		return nil
+	}); err != nil {
+		txError(w, err, "Failed to create extra vehicle entry")
 		return
 	}
 	util.SendSuccess(w, "Extra vehicle entry created", row)
@@ -1285,18 +1330,34 @@ func (h *BusinessHandler) UpdateExtraVehicle(w http.ResponseWriter, r *http.Requ
 		util.SendError(w, http.StatusBadRequest, "Invalid id")
 		return
 	}
-	var row models.ExtraVehicle
-	if err := h.db.First(&row, id).Error; err != nil {
+	var old models.ExtraVehicle
+	if err := h.db.First(&old, id).Error; err != nil {
 		util.SendError(w, http.StatusNotFound, "Entry not found")
 		return
 	}
+	oldDiesel, _ := extraVehicleDiesel(old.Vehicles)
+	row := old
 	if err := json.NewDecoder(r.Body).Decode(&row); err != nil {
 		util.SendError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 	row.ID = id
-	if err := h.db.Save(&row).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to update entry")
+	row.CreatedAt = old.CreatedAt
+	newDiesel, err := extraVehicleDiesel(row.Vehicles)
+	if err != nil {
+		txError(w, err, "Invalid diesel quantity")
+		return
+	}
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&row).Error; err != nil {
+			return err
+		}
+		if diff := newDiesel - oldDiesel; diff != 0 {
+			return adjustDieselInventory(tx, -diff, "Extra vehicle entry updated", "EXTRA_VEHICLE", uint(row.ID))
+		}
+		return nil
+	}); err != nil {
+		txError(w, err, "Failed to update entry")
 		return
 	}
 	util.SendSuccess(w, "Entry updated", row)
@@ -1308,8 +1369,22 @@ func (h *BusinessHandler) DeleteExtraVehicle(w http.ResponseWriter, r *http.Requ
 		util.SendError(w, http.StatusBadRequest, "Invalid id")
 		return
 	}
-	if err := h.db.Delete(&models.ExtraVehicle{}, id).Error; err != nil {
-		util.SendError(w, http.StatusInternalServerError, "Failed to delete entry")
+	var row models.ExtraVehicle
+	if err := h.db.First(&row, id).Error; err != nil {
+		util.SendError(w, http.StatusNotFound, "Entry not found")
+		return
+	}
+	diesel, _ := extraVehicleDiesel(row.Vehicles)
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Delete(&models.ExtraVehicle{}, id).Error; err != nil {
+			return err
+		}
+		if diesel > 0 {
+			return adjustDieselInventory(tx, diesel, "Extra vehicle entry deleted", "EXTRA_VEHICLE", uint(row.ID))
+		}
+		return nil
+	}); err != nil {
+		txError(w, err, "Failed to delete entry")
 		return
 	}
 	util.SendSuccess(w, "Entry deleted", nil)
