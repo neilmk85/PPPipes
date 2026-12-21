@@ -244,7 +244,7 @@ func Seed(db *gorm.DB) error {
 		return err
 	}
 
-	// 7. Seed pipe configs (5.25m and 6.5m) with material consumption rows
+	// 7. Seed pipe configs (5.25m and 6.46m) with material consumption rows
 	if err := SeedPipeConfigs(db); err != nil {
 		return err
 	}

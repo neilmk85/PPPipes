@@ -39,7 +39,7 @@ export default function PipeConfigsPage() {
   })
 
   const group525 = filtered.filter(c => (c.lengthM ?? 5.25) === 5.25)
-  const group65  = filtered.filter(c => (c.lengthM ?? 5.25) === 6.5)
+  const group646 = filtered.filter(c => (c.lengthM ?? 5.25) === 6.46)
 
   const activeCount   = configs.filter(c => c.active).length
   const inactiveCount = configs.length - activeCount
@@ -119,7 +119,7 @@ export default function PipeConfigsPage() {
           >
             <option value="">All Lengths</option>
             <option value="5.25">5.25m</option>
-            <option value="6.5">6.5m</option>
+            <option value="6.46">6.46m</option>
           </select>
         </div>
       </div>
@@ -141,7 +141,7 @@ export default function PipeConfigsPage() {
         <div className="space-y-8">
           {[
             { label: '5.25m Pipes', sublabel: 'Standard length', color: 'bg-blue-50 border-blue-200 text-blue-800', dot: 'bg-blue-500', items: group525 },
-            { label: '6.5m Pipes',  sublabel: 'Extended length', color: 'bg-violet-50 border-violet-200 text-violet-800', dot: 'bg-violet-500', items: group65 },
+            { label: '6.46m Pipes', sublabel: 'Extended length', color: 'bg-violet-50 border-violet-200 text-violet-800', dot: 'bg-violet-500', items: group646 },
           ].map(group => {
             if (filterLen && group.items.length === 0) return null
             if (group.items.length === 0) return null

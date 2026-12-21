@@ -148,7 +148,7 @@ function InvDateFilterDropdown({ from, to, onChange }: {
 
 // ─── Line item type ────────────────────────────────────────────────────────────
 
-// Extract pipe length from product name — "PCCP 600mm 10kg 6.5m" → 6.5, fallback 5.25
+// Extract pipe length from product name — "PCCP 600mm 10kg 6.46m" → 6.46, fallback 5.25
 function pipeLength(name: string): number {
   const m = name.match(/(\d+\.?\d+)m$/)
   return m ? parseFloat(m[1]) : 5.25
@@ -281,7 +281,7 @@ function ProductSearch({ onSelect }: { onSelect: (p: any) => void }) {
         const res = await productApi.search(query)
         const products = res.data.data ?? []
 
-        // For every 5.25m product, also generate a synthetic 6.5m entry
+        // For every 5.25m product, also generate a synthetic 6.46m entry
         const expanded: any[] = []
         products.forEach((p: any) => {
           expanded.push(p)
@@ -289,9 +289,9 @@ function ProductSearch({ onSelect }: { onSelect: (p: any) => void }) {
             expanded.push({
               ...p,
               _synthetic: true,
-              name: p.name.replace(/5\.25m/g, '6.5m'),
-              sku: p.sku ? p.sku.replace(/5\.25/g, '6.5') : p.sku,
-              lengthM: 6.5,
+              name: p.name.replace(/5\.25m/g, '6.46m'),
+              sku: p.sku ? p.sku.replace(/5\.25/g, '6.46') : p.sku,
+              lengthM: 6.46,
             })
           }
         })
@@ -509,7 +509,7 @@ function CreateInvoicePanel({ outletId, onClose, onCreated, editInvoice }: {
     staleTime: 10 * 60 * 1000,
   })
   const pipeLengths: number[] = Array.from(new Set([
-    5.25, 6.5,
+    5.25, 6.46,
     ...(pipeConfigsData ?? []).map((c: any) => Number(c.lengthM)).filter((l: number) => l > 0),
   ])).sort((a, b) => a - b)
 

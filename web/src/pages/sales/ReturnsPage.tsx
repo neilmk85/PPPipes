@@ -54,7 +54,7 @@ function ProductNameInput({ value, onChange, onSelectProduct }: {
         products.forEach(p => {
           expanded.push(p)
           if ((p.name ?? '').includes('5.25m')) {
-            expanded.push({ ...p, name: p.name.replace(/5\.25m/g, '6.5m'), lengthM: 6.5, _synthetic: true })
+            expanded.push({ ...p, name: p.name.replace(/5\.25m/g, '6.46m'), lengthM: 6.46, _synthetic: true })
           }
         })
         setResults(expanded)

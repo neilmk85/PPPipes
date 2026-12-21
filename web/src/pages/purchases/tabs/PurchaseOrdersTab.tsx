@@ -79,7 +79,7 @@ function ProductPicker({ onSelect }: { onSelect: (p: any) => void }) {
     filtered.forEach(p => {
       expanded.push(p)
       if ((p.name ?? '').includes('5.25m')) {
-        expanded.push({ ...p, _synthetic: true, name: p.name.replace(/5\.25m/g, '6.5m'), sku: p.sku?.replace(/5\.25/g, '6.5') ?? p.sku, lengthM: 6.5 })
+        expanded.push({ ...p, _synthetic: true, name: p.name.replace(/5\.25m/g, '6.46m'), sku: p.sku?.replace(/5\.25/g, '6.46') ?? p.sku, lengthM: 6.46 })
       }
     })
     return expanded

@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/nilesh/pos-backend/internal/models"
 	"github.com/nilesh/pos-backend/internal/util"
@@ -21,6 +22,7 @@ func NewPipeConfigService(db *gorm.DB) *PipeConfigService {
 
 type CreatePipeConfigRequest struct {
 	Name          string  `json:"name"`
+	LengthM       float64 `json:"lengthM"` // 5.25 or 6.46 (defaults to 5.25)
 	DiameterMM    int     `json:"diameterMm"`
 	PressureClass string  `json:"pressureClass"`
 	Description   *string `json:"description"`
@@ -28,9 +30,9 @@ type CreatePipeConfigRequest struct {
 }
 
 type UpdatePipeConfigRequest struct {
-	Name          string  `json:"name"`
-	Description   *string `json:"description"`
-	Active        *bool   `json:"active"`
+	Name        string  `json:"name"`
+	Description *string `json:"description"`
+	Active      *bool   `json:"active"`
 }
 
 type PipeConfigMaterialRequest struct {
@@ -107,6 +109,20 @@ func (s *PipeConfigService) GetByDiameterAndPressure(diamMM int, pressClass stri
 
 // ── Mutation methods ──────────────────────────────────────────────────────────
 
+// Only two pipe lengths exist in the system.
+var allowedPipeLengths = []float64{5.25, 6.46}
+
+func pipeLengthLabel(l float64) string { return fmt.Sprintf("%.2fm", l) }
+
+func validPipeLength(l float64) bool {
+	for _, a := range allowedPipeLengths {
+		if l > a-0.001 && l < a+0.001 {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *PipeConfigService) Create(req CreatePipeConfigRequest, createdBy string) (*models.PipeConfig, error) {
 	if req.DiameterMM <= 0 {
 		return nil, &util.BusinessException{StatusCode: 400, Message: "diameterMm must be > 0"}
@@ -115,21 +131,32 @@ func (s *PipeConfigService) Create(req CreatePipeConfigRequest, createdBy string
 		return nil, &util.BusinessException{StatusCode: 400, Message: "pressureClass is required"}
 	}
 
-	// Check duplicate
+	if req.LengthM == 0 {
+		req.LengthM = 5.25
+	}
+	if !validPipeLength(req.LengthM) {
+		return nil, &util.BusinessException{StatusCode: 400, Message: "lengthM must be 5.25 or 6.46"}
+	}
+
+	// Check duplicate (same diameter, class and length)
 	var count int64
 	s.db.Model(&models.PipeConfig{}).
-		Where("diameter_mm = ? AND pressure_class = ?", req.DiameterMM, req.PressureClass).
+		Where("diameter_mm = ? AND pressure_class = ? AND ABS(length_m - ?) < 0.01", req.DiameterMM, req.PressureClass, req.LengthM).
 		Count(&count)
 	if count > 0 {
 		return nil, &util.BusinessException{
 			StatusCode: 409,
-			Message:    fmt.Sprintf("PipeConfig for %dmm / %s already exists", req.DiameterMM, req.PressureClass),
+			Message:    fmt.Sprintf("PipeConfig for %dmm / %s / %s already exists", req.DiameterMM, req.PressureClass, pipeLengthLabel(req.LengthM)),
 		}
 	}
 
+	// Name always carries the length, e.g. "PCCP 1700mm 8.5kg 5.25m"
 	name := req.Name
 	if name == "" {
 		name = fmt.Sprintf("PCCP %dmm %s", req.DiameterMM, req.PressureClass)
+	}
+	if !strings.HasSuffix(name, " "+pipeLengthLabel(req.LengthM)) {
+		name = name + " " + pipeLengthLabel(req.LengthM)
 	}
 
 	active := true
@@ -141,6 +168,7 @@ func (s *PipeConfigService) Create(req CreatePipeConfigRequest, createdBy string
 		Name:          name,
 		DiameterMM:    req.DiameterMM,
 		PressureClass: req.PressureClass,
+		LengthM:       req.LengthM,
 		Description:   req.Description,
 		Active:        active,
 		CreatedBy:     &createdBy,
@@ -158,6 +186,9 @@ func (s *PipeConfigService) Update(id int, req UpdatePipeConfigRequest, updatedB
 		return nil, err
 	}
 	if req.Name != "" {
+		if !strings.HasSuffix(req.Name, " "+pipeLengthLabel(cfg.LengthM)) {
+			return nil, &util.BusinessException{StatusCode: 400, Message: "Pipe name must end with its length, e.g. " + pipeLengthLabel(cfg.LengthM)}
+		}
 		cfg.Name = req.Name
 	}
 	cfg.Description = req.Description
