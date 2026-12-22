@@ -169,7 +169,8 @@ export default function StageWiseInventoryPage() {
     return t
   }, [pipeRows])
 
-  const grandTotal = Object.values(colTotals).reduce((a, b) => a + b, 0)
+  // PDI pipes are already inside Final Testing stock, so PDI is not added to the total
+  const grandTotal = Object.entries(colTotals).reduce((a, [k, v]) => (k === 'pdi' ? a : a + v), 0)
 
   const activePreset = PRESETS.find(p => fromDate === p.from() && toDate === p.to())
   const isAllTime = !fromDate && !toDate

@@ -410,16 +410,24 @@ func (s *ProductionOrderService) GetAllStagesStock(fromDate, toDate string) ([]A
 		return nil, err
 	}
 
-	// PDI count is informational only — shown in its column but NOT added to Total.
+	// PDI column = pipes cleared in PDI (+ third-party bought) minus loaded, i.e. what can still
+	// be loaded. Informational only: NOT added to Total (they are already in Final Testing stock).
 	type pdiRow struct {
 		PipeName string
 		PDI      int
 	}
 	var pdiRows []pdiRow
 	s.db.Raw(`
-		SELECT p.pipe_name,
-			COALESCE(SUM(p.quantity), 0) AS pdi
-		FROM biz_pdis p GROUP BY p.pipe_name
+		SELECT n.pipe_name,
+			GREATEST(0,
+				COALESCE((SELECT SUM(quantity) FROM biz_pdis WHERE pipe_name = n.pipe_name), 0) +
+				COALESCE((SELECT SUM(quantity) FROM biz_third_party_pipe_purchases WHERE pipe_name = n.pipe_name), 0) -
+				COALESCE((SELECT SUM(quantity) FROM biz_loading_records WHERE pipe_name = n.pipe_name), 0)
+			) AS pdi
+		FROM (
+			SELECT pipe_name FROM biz_pdis
+			UNION SELECT pipe_name FROM biz_third_party_pipe_purchases
+		) n
 	`).Scan(&pdiRows)
 	pdiMap := map[string]int{}
 	for _, pr := range pdiRows {
