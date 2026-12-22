@@ -1894,6 +1894,25 @@ func (h *BusinessHandler) GetLoadingRecord(w http.ResponseWriter, r *http.Reques
 	util.SendSuccess(w, "OK", row)
 }
 
+// adjustPipeInventory adds delta (negative = deduct) to the finished-pipe inventory
+// of the named pipe (outlet 1). Loading is gated by the PDI balance, so this never
+// refuses; it only keeps the Inventory page in step. Unknown pipes are skipped.
+func adjustPipeInventory(tx *gorm.DB, pipeName string, delta int, reason string, refID uint) error {
+	if delta == 0 || pipeName == "" {
+		return nil
+	}
+	var prod models.Product
+	if err := tx.Select("id").Where("name = ? AND item_type = ?", pipeName, "FINISHED_PIPE").First(&prod).Error; err != nil {
+		return nil
+	}
+	return service.TrackStock(tx, 1, []int{int(prod.ID)}, reason, "LOADING", refID, func() error {
+		return tx.Exec(
+			"UPDATE inventory SET quantity_on_hand = quantity_on_hand + ?, last_stock_update = NOW() WHERE product_id = ? AND outlet_id = 1",
+			delta, prod.ID,
+		).Error
+	})
+}
+
 func (h *BusinessHandler) CreateLoadingRecord(w http.ResponseWriter, r *http.Request) {
 	var row models.LoadingRecord
 	if err := json.NewDecoder(r.Body).Decode(&row); err != nil {
@@ -1923,7 +1942,12 @@ func (h *BusinessHandler) CreateLoadingRecord(w http.ResponseWriter, r *http.Req
 			row.DeliveryChallanNo = dcNo
 		}
 	}
-	if err := h.db.Create(&row).Error; err != nil {
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		return adjustPipeInventory(tx, row.PipeName, -row.Quantity, "Pipes loaded", row.ID)
+	}); err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to create loading record")
 		return
 	}
@@ -1950,13 +1974,23 @@ func (h *BusinessHandler) UpdateLoadingRecord(w http.ResponseWriter, r *http.Req
 		util.SendError(w, http.StatusNotFound, "Entry not found")
 		return
 	}
+	oldName, oldQty := row.PipeName, row.Quantity
 	if err := json.NewDecoder(r.Body).Decode(&row); err != nil {
 		util.SendError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
 	row.ID = id
 	row.PipeName = h.canonicalPipeName(row.PipeName)
-	if err := h.db.Save(&row).Error; err != nil {
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&row).Error; err != nil {
+			return err
+		}
+		// give the old loading back, then take the new one
+		if err := adjustPipeInventory(tx, oldName, oldQty, "Loading updated (reversed)", id); err != nil {
+			return err
+		}
+		return adjustPipeInventory(tx, row.PipeName, -row.Quantity, "Loading updated", id)
+	}); err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to update loading record")
 		return
 	}
@@ -1969,7 +2003,17 @@ func (h *BusinessHandler) DeleteLoadingRecord(w http.ResponseWriter, r *http.Req
 		util.SendError(w, http.StatusBadRequest, "Invalid id")
 		return
 	}
-	if err := h.db.Delete(&models.LoadingRecord{}, id).Error; err != nil {
+	var old models.LoadingRecord
+	if err := h.db.First(&old, id).Error; err != nil {
+		util.SendError(w, http.StatusNotFound, "Loading record not found")
+		return
+	}
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Delete(&models.LoadingRecord{}, id).Error; err != nil {
+			return err
+		}
+		return adjustPipeInventory(tx, old.PipeName, old.Quantity, "Loading deleted", id)
+	}); err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to delete loading record")
 		return
 	}
