@@ -50,6 +50,10 @@ type UpsertMaterialsRequest struct {
 
 // ── Query methods ─────────────────────────────────────────────────────────────
 
+// hideLength646 hides 6.46m pipes from lists until they are introduced.
+// Set to false to bring them back.
+const hideLength646 = true
+
 func (s *PipeConfigService) GetAll(diameterMM *int, pressureClass *string, active *bool, lengthM *float64, page, size int) ([]models.PipeConfig, int64, error) {
 	q := s.db.Model(&models.PipeConfig{})
 	if diameterMM != nil {
@@ -63,6 +67,9 @@ func (s *PipeConfigService) GetAll(diameterMM *int, pressureClass *string, activ
 	}
 	if lengthM != nil {
 		q = q.Where("ABS(length_m - ?) < 0.1", *lengthM)
+	} else if hideLength646 {
+		// 6.46m pipes are not in use yet: keep them out of every pipe picker.
+		q = q.Where("ABS(length_m - 6.46) > 0.01")
 	}
 
 	var total int64

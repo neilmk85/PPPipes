@@ -2260,7 +2260,7 @@ export default function LoadingPage() {
                               onChange={e => updatePipeEntry(pe.id, { lengthM: parseFloat(e.target.value) })}
                               className="w-full px-2 py-2.5 text-sm border border-gray-200 rounded-xl bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-violet-300 focus:border-violet-400"
                             >
-                              {(pipeLengths.length > 0 ? pipeLengths : [5.25, 6.46]).map(l => (
+                              {(pipeLengths.length > 0 ? pipeLengths : [5.25]).filter(l => l !== 6.46).map(l => (
                                 <option key={l} value={l}>{l}m</option>
                               ))}
                             </select>

@@ -268,7 +268,6 @@ export default function PipeConfigFormPage() {
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
             >
               <option value="5.25">5.25 m</option>
-              <option value="6.46">6.46 m</option>
             </select>
             {errors.lengthM && <p className="text-red-500 text-xs mt-1">{errors.lengthM.message}</p>}
           </div>
