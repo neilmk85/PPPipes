@@ -61,7 +61,7 @@ export default function PipeConfigFormPage() {
   // Auto-fill name when diameter + pressure + length selected
   useEffect(() => {
     if (diamVal && pcVal && !isEdit) {
-      const suffix = lengthVal && parseFloat(lengthVal) !== 5.25 ? ` ${lengthVal}m` : ''
+      const suffix = lengthVal ? ` ${parseFloat(lengthVal).toFixed(2)}m` : ''  // name always carries the length
       setValue('name', `PCCP ${diamVal}mm ${pcVal}${suffix}`)
     }
   }, [diamVal, pcVal, lengthVal, isEdit, setValue])
@@ -263,14 +263,13 @@ export default function PipeConfigFormPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Pipe Length (meters) *</label>
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              {...register('lengthM', { required: 'Required', min: { value: 0.01, message: 'Length must be greater than 0' } })}
+            <select
+              {...register('lengthM', { required: 'Required' })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-              placeholder="e.g. 5.25"
-            />
+            >
+              <option value="5.25">5.25 m</option>
+              <option value="6.46">6.46 m</option>
+            </select>
             {errors.lengthM && <p className="text-red-500 text-xs mt-1">{errors.lengthM.message}</p>}
           </div>
           <div>

@@ -228,8 +228,8 @@ function EntryModal({ initial, onSave, onClose, pipesByDiameter, diameters, load
     if (Object.keys(errs).length) { setErrors(errs); return }
 
     setSaving(true)
-    const fromPipe = `PCCP ${diameter}mm ${fromKg}kg`
-    const toPipe   = `PCCP ${diameter}mm ${toKg}kg`
+    const fromPipe = `PCCP ${diameter}mm ${fromKg}kg 5.25m`
+    const toPipe   = `PCCP ${diameter}mm ${toKg}kg 5.25m`
     setTimeout(() => {
       onSave({ date, fromPipe, toPipe, quantity, notes: notes.trim() })
       setSaving(false)

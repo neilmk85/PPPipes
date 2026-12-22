@@ -4899,8 +4899,8 @@ class _ConversionSheetState extends State<_ConversionSheet> {
     try {
       await widget.onSubmit({
         'date': DateFormat('yyyy-MM-dd').format(_date),
-        'fromPipe': 'PCCP ${_diameter}mm ${_fromKg}kg',
-        'toPipe': 'PCCP ${_diameter}mm ${_toKg}kg',
+        'fromPipe': 'PCCP ${_diameter}mm ${_fromKg}kg 5.25m',
+        'toPipe': 'PCCP ${_diameter}mm ${_toKg}kg 5.25m',
         'quantity': _qtyCtrl.text.trim(),
         'notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
       });
