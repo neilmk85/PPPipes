@@ -17001,7 +17001,7 @@ class _ProductionEntrySheetState extends State<_ProductionEntrySheet> {
   final Map<int, _OrderEntry> _selected = {};
   bool _submitting = false;
   // Coating-only: sand mix selection
-  String _sandType = 'plaster'; // 'plaster' | 'crushed'
+  String _sandType = 'crushed'; // 'plaster' | 'crushed' (default: Crushed & Dust)
   // Cache of pipeConfigId → COATING materials (fetched lazily for COATING stage)
   final Map<int, List<dynamic>> _coatingMaterials = {};
   // Cache of pipeConfigId → COATING_2 materials

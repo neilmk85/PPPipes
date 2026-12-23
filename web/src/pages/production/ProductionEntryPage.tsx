@@ -1796,7 +1796,7 @@ export default function ProductionEntryPage() {
   const [stockErrorModal, setStockErrorModal]           = useState<StockIssue[] | null>(null)
   const [errorModal, setErrorModal]                     = useState<string | null>(null)
   const [showValidation, setShowValidation]             = useState(false)
-  const [coatingSandType, setCoatingSandType]           = useState<'plaster' | 'crushedDust'>('plaster')
+  const [coatingSandType, setCoatingSandType]           = useState<'plaster' | 'crushedDust'>('crushedDust')
 
   const { data: allConfigsData } = useQuery({
     queryKey: ['pipe-configs-active'],
