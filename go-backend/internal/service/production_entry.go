@@ -443,6 +443,9 @@ func (s *ProductionEntryService) Create(req CreateProductionEntryRequest, userID
 
 		// 9. Auto-create material consumptions for SPINNING / WINDING / COATING
 		if models.MaterialStages[stage] && req.PipesCompleted > 0 && req.ProductionOrderID != 0 {
+			if string(stage) == "COATING" || string(stage) == "COATING_2" {
+				req.Consumptions = expandCoatingConsumptions(tx, entry, req.Consumptions)
+			}
 			if err := s.checkMaterialStock(tx, entry, req, order); err != nil {
 				return err
 			}
@@ -787,4 +790,73 @@ func (s *ProductionEntryService) creditFinishedGoodsInventory(
 		"last_stock_update": now,
 		"updated_by":        updatedBy,
 	}).Error
+}
+
+// expandCoatingConsumptions makes a coating entry consume every material in the
+// pipe formula for the sand route the user picked. The apps send only the picked
+// sand, which left dust and cement undeducted.
+//   - Plaster Sand route:   plaster sand + cement + extra cement (no crushed sand / dust)
+//   - Crushed & Dust route: crushed sand + dust + cement + extra cement (no plaster sand)
+// Quantities the user sent are kept; missing ones come from the formula.
+func expandCoatingConsumptions(tx *gorm.DB, entry *models.ProductionEntry, sent []MaterialConsumptionInput) []MaterialConsumptionInput {
+	if len(sent) == 0 || entry.PipeConfigID == nil {
+		return sent
+	}
+	var all []models.PipeConfigMaterial
+	tx.Where("pipe_config_id = ? AND stage_type = ?", entry.PipeConfigID, entry.StageType).Order("id").Find(&all)
+	if len(all) == 0 {
+		return sent
+	}
+	names := map[int]string{}
+	for _, m := range all {
+		var p models.Product
+		if tx.First(&p, m.MaterialProductID).Error == nil {
+			names[m.MaterialProductID] = strings.ToLower(strings.TrimSpace(p.Name))
+		}
+	}
+	plaster, crushed := false, false
+	sentBy := map[int]MaterialConsumptionInput{}
+	for _, c := range sent {
+		sentBy[c.MaterialProductID] = c
+		n := names[c.MaterialProductID]
+		if strings.Contains(n, "plaster sand") {
+			plaster = true
+		} else if strings.Contains(n, "crushed sand") {
+			crushed = true
+		}
+	}
+	if plaster == crushed { // unclear route (neither, or both): leave as sent
+		return sent
+	}
+	qty := decimal.NewFromInt(int64(entry.PipesCompleted))
+	seen := map[int]bool{}
+	var out []MaterialConsumptionInput
+	for _, m := range all {
+		if seen[m.MaterialProductID] {
+			continue
+		}
+		seen[m.MaterialProductID] = true
+		n := names[m.MaterialProductID]
+		isPlaster := strings.Contains(n, "plaster sand")
+		isCrushedRoute := strings.Contains(n, "crushed sand") || n == "dust"
+		if (plaster && isCrushedRoute) || (crushed && isPlaster) {
+			continue
+		}
+		if c, ok := sentBy[m.MaterialProductID]; ok {
+			out = append(out, c)
+			continue
+		}
+		q := m.QuantityPerPipe.Mul(qty)
+		if m.ScrapPercent.GreaterThan(decimal.Zero) {
+			q = q.Mul(decimal.NewFromInt(1).Add(m.ScrapPercent.Div(decimal.NewFromInt(100))))
+		}
+		id := m.ID
+		out = append(out, MaterialConsumptionInput{
+			PipeConfigMaterialID: &id,
+			MaterialProductID:    m.MaterialProductID,
+			ConsumedQty:          q,
+			UOM:                  m.UOM,
+		})
+	}
+	return out
 }
