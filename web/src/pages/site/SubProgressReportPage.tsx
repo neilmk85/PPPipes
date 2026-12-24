@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, TrendingUp, Users, Truck, FileText } from 'lucide-react'
-import { siteProjectApi, dailyProgressApi, labourAttendanceApi, equipmentLogApi } from '@/services/api'
+import { siteProjectApi, dailyProgressApi, labourAttendanceApi, equipmentLogApi, clientBillApi } from '@/services/api'
 import SiteFloatingNav, { SUB_CONTRACTOR_NAV } from './SiteFloatingNav'
 
 const fmt = (n: string | number) =>
@@ -37,6 +37,23 @@ export default function SubProgressReportPage() {
   })
 
   const enabled = projectId > 0
+
+  const { data: raBills = [] } = useQuery({
+    queryKey: ['site-ra-bills-report', projectId],
+    queryFn: () => clientBillApi.getAll({ siteProjectId: projectId }).then(r => r.data.data ?? []),
+    enabled: projectId > 0,
+  })
+  // RA bill figures: net payable = gross - TDS - retention - other deductions
+  const raNet = (b: any) => {
+    const items: any[] = b.items ?? []
+    const sub = items.reduce((t, it) => t + Number(it.currentQty) * Number(it.rate), 0)
+    const gst = items.reduce((t, it) => t + Number(it.currentQty) * Number(it.rate) * Number(it.gstRate) / 100, 0)
+    const gross = sub + gst
+    return gross - gross * Number(b.tdsRate) / 100 - gross * Number(b.retentionRate) / 100 - Number(b.otherDeductions)
+  }
+  const raBilled = raBills.filter((b: any) => b.status !== 'DRAFT').reduce((t: number, b: any) => t + raNet(b), 0)
+  const raCertified = raBills.filter((b: any) => b.status === 'CERTIFIED' || b.status === 'PAID').reduce((t: number, b: any) => t + raNet(b), 0)
+  const raReceived = raBills.reduce((t: number, b: any) => t + (b.payments ?? []).reduce((x: number, p: any) => x + Number(p.amount), 0), 0)
 
   const { data: dailyProgress = [], isLoading: dpLoading } = useQuery({
     queryKey: ['site-daily-progress', projectId],
@@ -144,6 +161,15 @@ export default function SubProgressReportPage() {
               <StatCard label="TOTAL QTY DONE" value={totalQty.toFixed(2)} sub="cumulative" accent="#0d9488" />
               <StatCard label="LABOUR WAGES" value={`₹${fmt(totalWages)}`} sub={`${totalHeads} total headcount`} accent="#059669" />
               <StatCard label="EQUIPMENT HOURS" value={`${totalHours.toFixed(1)} hrs`} sub={`${totalFuel.toFixed(1)} L fuel`} accent="#7c3aed" />
+            </div>
+
+            {/* RA bill money summary */}
+            <SectionHeader icon={<FileText size={18} />} title="Billing: Billed vs Certified vs Received" />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 8 }}>
+              <StatCard label="BILLED (RA BILLS)" value={`₹${fmt(raBilled)}`} sub="submitted, certified and paid bills" accent="#0d9488" />
+              <StatCard label="CERTIFIED" value={`₹${fmt(raCertified)}`} sub="certified and paid bills" accent="#059669" />
+              <StatCard label="RECEIVED" value={`₹${fmt(raReceived)}`} sub="payments from main contractor" accent="#7c3aed" />
+              <StatCard label="OUTSTANDING" value={`₹${fmt(raBilled - raReceived)}`} sub="billed minus received" accent="#dc2626" />
             </div>
 
             {/* Daily Progress Timeline */}

@@ -24,7 +24,7 @@ import {
   siteProjectApi,
   workPackageApi,
 } from '@/services/api'
-import SiteFloatingNav, { SUB_CONTRACTOR_NAV } from './SiteFloatingNav'
+import SiteFloatingNav, { SUB_CONTRACTOR_NAV, MAIN_CONTRACTOR_NAV, getSiteMode } from './SiteFloatingNav'
 
 const WEATHER_OPTIONS = ['SUNNY', 'CLOUDY', 'RAINY', 'STORMY']
 const WEATHER_ICONS: Record<string, React.ReactNode> = {
@@ -453,10 +453,10 @@ export default function DailyProgressPage() {
           Bills, Material Tracking, Labour & Equipment, Progress Report),
           which this page was previously missing. */}
       <div className="flex items-center gap-3 mb-3">
-        <button onClick={() => navigate('/site/sub-contractor')} className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
+        <button onClick={() => navigate(getSiteMode() === 'main' ? '/site/main-contractor' : '/site/sub-contractor')} className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
           <ArrowLeft size={18} />
         </button>
-        <SiteFloatingNav inline items={SUB_CONTRACTOR_NAV} />
+        <SiteFloatingNav inline items={getSiteMode() === 'main' ? MAIN_CONTRACTOR_NAV : SUB_CONTRACTOR_NAV} />
       </div>
 
       {/* Header */}

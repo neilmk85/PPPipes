@@ -7,7 +7,7 @@ import {
   CheckCircle2, Clock, FileText, Edit2, AlertCircle, ChevronDown, ArrowLeft,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { contractorApi, workOrderApi } from '@/services/api'
+import { contractorApi, workOrderApi, siteProjectApi } from '@/services/api'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -24,6 +24,7 @@ interface WOItem {
 interface WorkOrder {
   id: number
   woNumber: string
+  siteProjectId?: number | null
   contractorId: number
   contractorName: string
   title: string
@@ -154,6 +155,9 @@ function WorkOrderPanel({ order, onClose, onSaved }: {
   const [contractor, setContractor] = useState<{ id: number; name: string } | null>(
     order ? { id: order.contractorId, name: order.contractorName } : null
   )
+  const [siteProjectId, setSiteProjectId] = useState<string>(order?.siteProjectId ? String(order.siteProjectId) : '')
+  const { data: projectsData } = useQuery({ queryKey: ['site-projects'], queryFn: () => siteProjectApi.getAll() })
+  const projects: any[] = projectsData?.data?.data ?? []
   const [title, setTitle] = useState(order?.title ?? '')
   const [location, setLocation] = useState(order?.location ?? '')
   const [startDate, setStartDate] = useState(order?.startDate ?? today())
@@ -191,6 +195,7 @@ function WorkOrderPanel({ order, onClose, onSaved }: {
     setSaving(true)
     try {
       const payload = {
+        siteProjectId: siteProjectId ? Number(siteProjectId) : null,
         contractorId: contractor.id,
         contractorName: contractor.name,
         title: title.trim(),
@@ -266,7 +271,12 @@ function WorkOrderPanel({ order, onClose, onSaved }: {
                   <ContractorSelector value={contractor} onSelect={setContractor} />
                 </div>
                 <div className="bg-white rounded-xl shadow-md p-5 space-y-3">
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Work Order No.</p>
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Project</p>
+                  <select value={siteProjectId} onChange={e => setSiteProjectId(e.target.value)} className={inputCls}>
+                    <option value="">— Select project —</option>
+                    {projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pt-1">Work Order No.</p>
                   <p className="text-sm text-gray-400 italic font-mono">
                     {isEdit ? order!.woNumber : 'Auto-assigned on save'}
                   </p>

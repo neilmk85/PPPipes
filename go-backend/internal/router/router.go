@@ -946,304 +946,376 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 		middleware.Authenticate(db),
 	))
 
+	// Site module access: built-in Super Admin / Admin / Manager roles, or the MANAGE_SITE permission on a custom role.
+	siteAccess := middleware.RequireRoleOrPermission("MANAGE_SITE", "SUPER_ADMIN", "ADMIN", "MANAGER")
+
 	// ==================== SITE: PROJECTS ====================
 	mux.HandleFunc("GET /api/site-projects", middleware.Chain(
 		siteProjectHandler.GetAll,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/site-projects/{id}", middleware.Chain(
 		siteProjectHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/site-projects", middleware.Chain(
 		siteProjectHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/site-projects/{id}", middleware.Chain(
 		siteProjectHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PATCH /api/site-projects/{id}/status", middleware.Chain(
 		siteProjectHandler.UpdateStatus,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/site-projects/{id}", middleware.Chain(
 		siteProjectHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: WORK PACKAGES ====================
 	mux.HandleFunc("GET /api/site-projects/{projectId}/work-packages", middleware.Chain(
 		workPackageHandler.GetByProject,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/work-packages", middleware.Chain(
 		workPackageHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/work-packages/{id}", middleware.Chain(
 		workPackageHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/work-packages/{id}", middleware.Chain(
 		workPackageHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PATCH /api/work-packages/{id}/status", middleware.Chain(
 		workPackageHandler.UpdateStatus,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/work-packages/{id}", middleware.Chain(
 		workPackageHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: MATERIAL ISSUES ====================
 	mux.HandleFunc("GET /api/material-issues", middleware.Chain(
 		materialIssueHandler.GetAll,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/material-issues", middleware.Chain(
 		materialIssueHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/material-issues/{id}", middleware.Chain(
 		materialIssueHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/material-issues/{id}", middleware.Chain(
 		materialIssueHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/material-issues/{id}", middleware.Chain(
 		materialIssueHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: PROGRESS CLAIMS ====================
 	mux.HandleFunc("GET /api/progress-claims", middleware.Chain(
 		progressClaimHandler.GetAll,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/work-orders/{workOrderId}/progress-claims", middleware.Chain(
 		progressClaimHandler.GetByWorkOrder,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/progress-claims", middleware.Chain(
 		progressClaimHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/progress-claims/{id}", middleware.Chain(
 		progressClaimHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/progress-claims/{id}", middleware.Chain(
 		progressClaimHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PATCH /api/progress-claims/{id}/verify", middleware.Chain(
 		progressClaimHandler.Verify,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/progress-claims/{id}", middleware.Chain(
 		progressClaimHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: DAILY PROGRESS ====================
 	mux.HandleFunc("GET /api/site-projects/{projectId}/daily-progress", middleware.Chain(
 		dailyProgressHandler.GetByProject,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/daily-progress", middleware.Chain(
 		dailyProgressHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/daily-progress/{id}", middleware.Chain(
 		dailyProgressHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/daily-progress/{id}", middleware.Chain(
 		dailyProgressHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/daily-progress/{id}", middleware.Chain(
 		dailyProgressHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: LABOUR ATTENDANCE ====================
 	mux.HandleFunc("GET /api/site-projects/{projectId}/labour-attendance", middleware.Chain(
 		labourAttendanceHandler.GetByProject,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/labour-attendance", middleware.Chain(
 		labourAttendanceHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/labour-attendance/{id}", middleware.Chain(
 		labourAttendanceHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/labour-attendance/{id}", middleware.Chain(
 		labourAttendanceHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/labour-attendance/{id}", middleware.Chain(
 		labourAttendanceHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: EQUIPMENT LOGS ====================
 	mux.HandleFunc("GET /api/site-projects/{projectId}/equipment-logs", middleware.Chain(
 		equipmentLogHandler.GetByProject,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/equipment-logs", middleware.Chain(
 		equipmentLogHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/equipment-logs/{id}", middleware.Chain(
 		equipmentLogHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/equipment-logs/{id}", middleware.Chain(
 		equipmentLogHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/equipment-logs/{id}", middleware.Chain(
 		equipmentLogHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: REPORTS ====================
 	mux.HandleFunc("GET /api/site-projects/{projectId}/dashboard", middleware.Chain(
 		siteReportHandler.GetDashboard,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/site-projects/{projectId}/financial-summary", middleware.Chain(
 		siteReportHandler.GetFinancialSummary,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/site-projects/{projectId}/progress-report", middleware.Chain(
 		siteReportHandler.GetProgressReport,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: MATERIAL RECEIPTS & STOCK REGISTER ====================
 	mux.HandleFunc("GET /api/site-projects/{projectId}/material-receipts", middleware.Chain(
 		materialReceiptHandler.GetByProject,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/site-projects/{projectId}/stock-register", middleware.Chain(
 		materialReceiptHandler.GetStockRegister,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/material-receipts", middleware.Chain(
 		materialReceiptHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/material-receipts/{id}", middleware.Chain(
 		materialReceiptHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/material-receipts/{id}", middleware.Chain(
 		materialReceiptHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/material-receipts/{id}", middleware.Chain(
 		materialReceiptHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: WORK ORDERS ====================
 	mux.HandleFunc("GET /api/work-orders", middleware.Chain(
 		workOrderHandler.GetAll,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/work-orders/{id}", middleware.Chain(
 		workOrderHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/work-orders", middleware.Chain(
 		workOrderHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/work-orders/{id}", middleware.Chain(
 		workOrderHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PATCH /api/work-orders/{id}/status", middleware.Chain(
 		workOrderHandler.UpdateStatus,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/work-orders/{id}", middleware.Chain(
 		workOrderHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SITE: WORK BILLS ====================
 	mux.HandleFunc("GET /api/work-bills", middleware.Chain(
 		workBillHandler.GetAll,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/work-bills/{id}", middleware.Chain(
 		workBillHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/work-bills", middleware.Chain(
 		workBillHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/work-bills/{id}", middleware.Chain(
 		workBillHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PATCH /api/work-bills/{id}/status", middleware.Chain(
 		workBillHandler.UpdateStatus,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/work-bills/{id}/payments", middleware.Chain(
 		workBillHandler.AddPayment,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/work-bills/{id}", middleware.Chain(
 		workBillHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== CLIENT BILLS (RA Bills — PP Pipes as sub-contractor) ====================
 	mux.HandleFunc("GET /api/client-bills", middleware.Chain(
 		clientBillHandler.GetAll,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("GET /api/client-bills/{id}", middleware.Chain(
 		clientBillHandler.GetByID,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/client-bills", middleware.Chain(
 		clientBillHandler.Create,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PUT /api/client-bills/{id}", middleware.Chain(
 		clientBillHandler.Update,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("PATCH /api/client-bills/{id}/status", middleware.Chain(
 		clientBillHandler.UpdateStatus,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("POST /api/client-bills/{id}/payments", middleware.Chain(
 		clientBillHandler.AddPayment,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/client-bills/{id}/payments/{paymentId}", middleware.Chain(
 		clientBillHandler.DeletePayment,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 	mux.HandleFunc("DELETE /api/client-bills/{id}", middleware.Chain(
 		clientBillHandler.Delete,
 		middleware.Authenticate(db),
+		siteAccess,
 	))
 
 	// ==================== SUB-CONTRACTS ====================

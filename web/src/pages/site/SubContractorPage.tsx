@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import SiteFloatingNav, { SUB_CONTRACTOR_NAV } from './SiteFloatingNav'
+import SiteFloatingNav, { SUB_CONTRACTOR_NAV, setSiteMode } from './SiteFloatingNav'
 import {
   ClipboardList, Receipt, CalendarDays, Archive,
   TrendingUp, Wrench, ArrowLeft,
@@ -83,6 +83,7 @@ function Card({ card }: { card: SiteCard }) {
 
 export default function SubContractorPage() {
   const navigate = useNavigate()
+  setSiteMode('sub')
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc' }}>

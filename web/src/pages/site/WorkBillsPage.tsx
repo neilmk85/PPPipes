@@ -663,6 +663,20 @@ function BillDetail({ bill, onClose, onUpdated }: {
     }
   }
 
+  async function deleteDraft() {
+    if (!window.confirm('Delete this draft bill? The work order will be reopened.')) return
+    try {
+      await workBillApi.delete(bill.id)
+      toast.success('Draft bill deleted')
+      await queryClient.invalidateQueries({ queryKey: ['work-bills'] })
+      await queryClient.invalidateQueries({ queryKey: ['work-orders'] })
+      onUpdated()
+      handleClose()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message ?? 'Failed to delete bill')
+    }
+  }
+
   const nextLabel: Record<WBStatus, string | null> = {
     DRAFT: 'Approve Bill', SUBMITTED: 'Approve Bill', APPROVED: null, PAID: null
   }
@@ -823,6 +837,12 @@ function BillDetail({ bill, onClose, onUpdated }: {
               <button onClick={() => setShowPayment(true)}
                 className="w-full flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-white bg-blue-500 hover:bg-blue-600 rounded-xl transition-colors">
                 <IndianRupee size={15} /> Record Payment
+              </button>
+            )}
+            {bill.status === 'DRAFT' && (
+              <button onClick={deleteDraft}
+                className="w-full flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-red-600 border border-red-200 rounded-xl hover:bg-red-50 transition-colors">
+                Delete Draft Bill
               </button>
             )}
             <button onClick={() => navigate(`/site/work-bills/${bill.id}/invoice`)}

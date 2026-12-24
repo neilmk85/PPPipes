@@ -74,7 +74,7 @@ func (r workBillRequest) toModel() models.WorkBill {
 			ActualQty:     decimal.NewFromFloat(item.ActualQty),
 			Rate:          decimal.NewFromFloat(item.Rate),
 			GSTRate:       decimal.NewFromFloat(item.GSTRate),
-			Amount:        decimal.NewFromFloat(item.Amount),
+			Amount:        decimal.NewFromFloat(item.ActualQty).Mul(decimal.NewFromFloat(item.Rate)).Round(2),
 			SortOrder:     i,
 		})
 	}

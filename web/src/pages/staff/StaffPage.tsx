@@ -183,6 +183,7 @@ export const PERMISSION_GROUPS = [
     items: [
       { key: 'MANAGE_DISCOUNTS',           label: 'Manage Discounts',          desc: 'Create discount rules and coupons' },
       { key: 'MANAGE_STAFF',               label: 'Manage Staff',              desc: 'Add and manage staff accounts' },
+      { key: 'MANAGE_SITE',                label: 'Site Module',               desc: 'Open the Site module (projects, contractors, work orders, bills, RA bills)' },
       { key: 'MANAGE_ROLES',               label: 'Manage Roles',              desc: 'Create and edit custom roles / designations' },
       { key: 'MANAGE_INCENTIVES',          label: 'Manage Incentives',         desc: 'Configure staff incentive rules' },
       { key: 'VIEW_ACTIVITY_LOGS',         label: 'Activity Logs',             desc: 'View system audit and activity logs' },

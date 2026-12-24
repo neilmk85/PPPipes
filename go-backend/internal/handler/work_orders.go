@@ -30,6 +30,7 @@ type workOrderItemRequest struct {
 }
 
 type workOrderRequest struct {
+	SiteProjectID  *int                   `json:"siteProjectId"`
 	ContractorID   int                    `json:"contractorId"`
 	ContractorName string                 `json:"contractorName"`
 	Title          string                 `json:"title"`
@@ -43,6 +44,7 @@ type workOrderRequest struct {
 
 func (r workOrderRequest) toModel() models.WorkOrder {
 	o := models.WorkOrder{
+		SiteProjectID:  r.SiteProjectID,
 		ContractorID:   r.ContractorID,
 		ContractorName: r.ContractorName,
 		Title:          r.Title,
@@ -60,7 +62,7 @@ func (r workOrderRequest) toModel() models.WorkOrder {
 			Unit:        item.Unit,
 			Quantity:    decimal.NewFromFloat(item.Quantity),
 			Rate:        decimal.NewFromFloat(item.Rate),
-			Amount:      decimal.NewFromFloat(item.Amount),
+			Amount:      decimal.NewFromFloat(item.Quantity).Mul(decimal.NewFromFloat(item.Rate)).Round(2),
 			SortOrder:   i,
 		})
 	}

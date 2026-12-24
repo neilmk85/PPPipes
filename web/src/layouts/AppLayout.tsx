@@ -162,7 +162,7 @@ const navEntries: NavEntry[] = [
   { path: '/activity-logs', icon: <Activity size={18} />, label: 'Activity Logs', permission: 'VIEW_ACTIVITY_LOGS' },
   { path: '/settings',      icon: <Settings size={18} />, label: 'Settings',      permission: 'MANAGE_SETTINGS' },
   { path: '/help',          icon: <HelpCircle size={18} />, label: 'Help Guide' },
-  { path: '/site', icon: <Building2 size={18} />, label: 'Site', highlight: true },
+  { path: '/site', icon: <Building2 size={18} />, label: 'Site', highlight: true, permission: 'MANAGE_SITE' },
 ]
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -219,7 +219,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   })
 
   const toggleGroup = (key: string) => setOpenGroups(g => ({ ...g, [key]: !g[key] }))
-  const isVisible = (permission?: string) => !permission || hasPermission(permission)
+  const isVisible = (permission?: string) =>
+    !permission ||
+    hasPermission(permission) ||
+    (permission === 'MANAGE_SITE' && (hasRole('ADMIN') || hasRole('MANAGER')))
 
   const renderItem = (item: NavItem, indent = false) => {
     if (item.disabled) {

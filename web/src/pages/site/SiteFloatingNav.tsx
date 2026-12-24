@@ -12,10 +12,11 @@ export const MAIN_CONTRACTOR_NAV: NavItem[] = [
   { key: 'work-orders',                          label: 'Work Orders'       },
   { key: 'material-stock',                       label: 'Material Stock'    },
   { key: 'work-bills',                           label: 'Work Bills'        },
-  { key: 'daily-progress',                       label: 'Daily Progress',   disabled: true },
-  { key: 'reports/financial-summary',            label: 'Financial Report', disabled: true },
+  { key: 'progress-claims',                      label: 'Progress Claims'   },
+  { key: 'daily-progress',                       label: 'Daily Progress' },
+  { key: 'reports/financial-summary',            label: 'Financial Report' },
   { key: 'reports/work-bills-by-contractor',     label: 'Contractor Ledger' },
-  { key: 'reports/progress-report',              label: 'Progress Report',  disabled: true },
+  { key: 'reports/progress-report',              label: 'Progress Report' },
 ]
 
 export const SUB_CONTRACTOR_NAV: NavItem[] = [
@@ -28,6 +29,14 @@ export const SUB_CONTRACTOR_NAV: NavItem[] = [
 ]
 
 const DEFAULT_NAV: NavItem[] = [...MAIN_CONTRACTOR_NAV, { key: 'client-bills', label: 'RA Bills' }]
+
+// Daily Progress and Material Stock are shared pages; remember which mode
+// the user entered so they show the matching menu.
+export type SiteMode = 'main' | 'sub'
+export function setSiteMode(m: SiteMode) { try { sessionStorage.setItem('siteMode', m) } catch { /* ignore */ } }
+export function getSiteMode(): SiteMode {
+  try { return sessionStorage.getItem('siteMode') === 'main' ? 'main' : 'sub' } catch { return 'sub' }
+}
 
 type NavTheme = 'dark' | 'light'
 

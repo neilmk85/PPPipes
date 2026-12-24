@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import SiteFloatingNav, { MAIN_CONTRACTOR_NAV } from './SiteFloatingNav'
+import SiteFloatingNav, { MAIN_CONTRACTOR_NAV, setSiteMode } from './SiteFloatingNav'
 import {
   Archive, FileText, HardHat, ClipboardList, FolderOpen,
   ClipboardCheck, CalendarDays, IndianRupee, TrendingUp, ArrowLeft,
@@ -41,17 +41,17 @@ const CARDS: SiteCard[] = [
   {
     key: 'progress-claims', tag: 'CLAIMS', label: 'Progress Claims',
     description: 'Process contractor progress claims, verify completed work and approve payments.',
-    icon: <ClipboardCheck size={20} />, buttonLabel: 'View Claims', accentColor: '#f43f5e', disabled: true,
+    icon: <ClipboardCheck size={20} />, buttonLabel: 'View Claims', accentColor: '#f43f5e',
   },
   {
     key: 'daily-progress', tag: 'TRACKING', label: 'Daily Progress',
     description: 'Log daily work, labour attendance, equipment usage and site activity notes.',
-    icon: <CalendarDays size={20} />, buttonLabel: 'View Progress', accentColor: '#06b6d4', disabled: true,
+    icon: <CalendarDays size={20} />, buttonLabel: 'View Progress', accentColor: '#06b6d4',
   },
   {
     key: 'reports/financial-summary', tag: 'REPORTS', label: 'Financial Report',
     description: 'Full picture of contractor invoices, payments made, outstanding balances and cost summary.',
-    icon: <IndianRupee size={20} />, buttonLabel: 'View Report', accentColor: '#10b981', disabled: true,
+    icon: <IndianRupee size={20} />, buttonLabel: 'View Report', accentColor: '#10b981',
   },
   {
     key: 'reports/work-bills-by-contractor', tag: 'BILLING', label: 'Contractor Ledger',
@@ -61,7 +61,7 @@ const CARDS: SiteCard[] = [
   {
     key: 'reports/progress-report', tag: 'ANALYTICS', label: 'Progress Report',
     description: 'Phase-wise completion percentages, daily trends and project velocity over time.',
-    icon: <TrendingUp size={20} />, buttonLabel: 'View Report', accentColor: '#8b5cf6', disabled: true,
+    icon: <TrendingUp size={20} />, buttonLabel: 'View Report', accentColor: '#8b5cf6',
   },
 ]
 
@@ -103,6 +103,7 @@ function Card({ card }: { card: SiteCard }) {
 
 export default function MainContractorPage() {
   const navigate = useNavigate()
+  setSiteMode('main')
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc' }}>

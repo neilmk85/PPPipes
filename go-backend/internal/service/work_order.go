@@ -57,6 +57,7 @@ func (s *WorkOrderService) Update(id int, patch models.WorkOrder, updatedBy stri
 	if err := s.db.Where("work_order_id = ?", id).Delete(&models.WorkOrderItem{}).Error; err != nil {
 		return nil, err
 	}
+	o.SiteProjectID = patch.SiteProjectID
 	o.ContractorID = patch.ContractorID
 	o.ContractorName = patch.ContractorName
 	o.Title = patch.Title

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { materialReceiptApi, materialIssueApi, siteProjectApi, inventoryApi } from '@/services/api'
 import { useAuthStore } from '@/store/authStore'
-import SiteFloatingNav from './SiteFloatingNav'
+import SiteFloatingNav, { SUB_CONTRACTOR_NAV, MAIN_CONTRACTOR_NAV, getSiteMode } from './SiteFloatingNav'
 
 const UNITS = ['Nos', 'm', 'm²', 'm³', 'RMT', 'MT', 'KG', 'Bags', 'Litres', 'LS']
 
@@ -593,7 +593,7 @@ export default function MaterialStockPage() {
             <ArrowLeft size={18} />
           </button>
           <div className="flex-1 flex justify-center">
-            <SiteFloatingNav theme="light" inline />
+            <SiteFloatingNav theme="light" inline items={getSiteMode() === 'main' ? MAIN_CONTRACTOR_NAV : SUB_CONTRACTOR_NAV} />
           </div>
         </div>
 

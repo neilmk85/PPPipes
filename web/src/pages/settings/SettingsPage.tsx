@@ -344,6 +344,7 @@ const PERMISSION_GROUPS = [
     icon: '⚙️',
     items: [
       { key: 'MANAGE_STAFF',      label: 'Manage Staff',       desc: 'Add and edit staff accounts' },
+      { key: 'MANAGE_SITE',       label: 'Site Module',        desc: 'Open the Site module' },
       { key: 'MANAGE_DISCOUNTS',  label: 'Manage Discounts',   desc: 'Create and edit discounts' },
       { key: 'MANAGE_SETTINGS',   label: 'Manage Settings',    desc: 'Change system settings' },
     ],
