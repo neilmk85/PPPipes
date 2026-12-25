@@ -20,6 +20,14 @@ for f in ${(f)FILES}; do
     -e "s/PP Pipes/PCCP Factory/g" \
     -e "s/system\.pppipeproducts\.com/erp.tvaksa.com/g" "$f"
 done
+# Demo: hide the Sales and Production menu groups from the sidebar
+python3 - <<'PY'
+import re
+p='src/layouts/AppLayout.tsx'; s=open(p).read()
+for k in ('production','sales'):
+    s,n=re.subn(r"\n  \{\n    key: '%s',.*?\n  \},\n"%k,"\n",s,count=1,flags=re.S); assert n==1,k
+open(p,'w').write(s)
+PY
 python3 /Users/nilesh/development/PPPipesProducts/scripts/help/build_help.py --pdf "$OUT/public/guidance" --name "$NAME" | tail -1
 rm -f "$OUT/public/guidance/PCCP_ERP_Help_Guide.html"
 npm run build 2>&1 | tail -2
