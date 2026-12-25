@@ -183,9 +183,6 @@ export default function LoginPage() {
             <h1 className="text-xl font-extrabold text-white tracking-tight leading-tight">
               P&amp;P Pipe Products
             </h1>
-            <p className="text-sm text-white/60 mt-0.5">
-              Production &amp; Sales Management
-            </p>
           </div>
         </div>
 
