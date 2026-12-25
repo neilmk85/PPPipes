@@ -245,11 +245,13 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 	mux.HandleFunc("POST /api/users/{id}/reset-password", middleware.Chain(
 		usersHandler.ResetPassword,
 		middleware.Authenticate(db),
+		handler.BlockInDemo,
 		middleware.RequireRoleOrPermission("MANAGE_STAFF", "SUPER_ADMIN", "ADMIN"),
 	))
 	mux.HandleFunc("POST /api/users/{id}/change-password", middleware.Chain(
 		usersHandler.ChangePassword,
 		middleware.Authenticate(db),
+		handler.BlockInDemo,
 	))
 	mux.HandleFunc("POST /api/users/{id}/toggle-active", middleware.Chain(
 		usersHandler.ToggleActive,

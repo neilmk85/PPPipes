@@ -6,7 +6,7 @@ import {
   UserCheck, UserX, Trash2, CreditCard, MapPin, Shield, Star,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { staffApi, rolesApi } from '@/services/api'
+import { staffApi, rolesApi, demoApi } from '@/services/api'
 import { useAuthStore } from '@/store/authStore'
 
 // ─── Permissions ───────────────────────────────────────────────────────────────
@@ -640,6 +640,8 @@ function StaffCard({ s, customRoles, onEdit, onResetPwd, onToggleActive }: {
   s: StaffMember; customRoles: any[]
   onEdit: () => void; onResetPwd: () => void; onToggleActive: () => void
 }) {
+  const { data: demoStatus } = useQuery({ queryKey: ['demo-status'], queryFn: () => demoApi.status().then(r => r.data.data).catch(() => ({ enabled: false })), staleTime: Infinity })
+  const isDemo = !!demoStatus?.enabled
   return (
     <div className={`bg-white border rounded-xl p-4 flex items-start gap-4 ${s.active ? 'border-gray-200' : 'border-gray-100 opacity-60'}`}>
       <div className={`w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold shrink-0 ${s.active ? 'bg-primary-100 text-primary-600' : 'bg-gray-100 text-gray-400'}`}>
@@ -659,7 +661,7 @@ function StaffCard({ s, customRoles, onEdit, onResetPwd, onToggleActive }: {
       </div>
       <div className="flex items-center gap-1 shrink-0">
         <button onClick={onEdit} title="Edit" className="p-2 text-gray-400 hover:text-primary-600 rounded-lg hover:bg-gray-50 transition-colors"><Edit2 size={15} /></button>
-        <button onClick={onResetPwd} title="Reset password" className="p-2 text-gray-400 hover:text-amber-600 rounded-lg hover:bg-gray-50 transition-colors"><Key size={15} /></button>
+        {!isDemo && <button onClick={onResetPwd} title="Reset password" className="p-2 text-gray-400 hover:text-amber-600 rounded-lg hover:bg-gray-50 transition-colors"><Key size={15} /></button>}
         <button onClick={onToggleActive} title={s.active ? 'Deactivate' : 'Activate'}
           className={`p-2 rounded-lg hover:bg-gray-50 transition-colors ${s.active ? 'text-green-500 hover:text-red-500' : 'text-gray-400 hover:text-green-500'}`}>
           {s.active ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}

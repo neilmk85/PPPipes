@@ -36,3 +36,15 @@ func DemoReset(w http.ResponseWriter, r *http.Request) {
 	slog.Info("[Demo] reset started")
 	util.SendSuccess(w, "Reset started", map[string]bool{"started": true})
 }
+
+// BlockInDemo refuses the wrapped endpoint on the demo installation (used to
+// stop visitors changing or resetting passwords there). No effect elsewhere.
+func BlockInDemo(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if demoModeEnabled() {
+			util.SendError(w, http.StatusForbidden, "Password changes are disabled on the demo")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

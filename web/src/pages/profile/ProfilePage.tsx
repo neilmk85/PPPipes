@@ -5,7 +5,8 @@ import {
   Percent, Loader2, ChevronLeft,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { profileApi } from '@/services/api'
+import { useQuery } from '@tanstack/react-query'
+import { profileApi, demoApi } from '@/services/api'
 import { useAuthStore } from '@/store/authStore'
 import toast from 'react-hot-toast'
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges'
@@ -32,6 +33,8 @@ function Field({ icon, label, value }: { icon: React.ReactNode; label: string; v
 }
 
 export default function ProfilePage() {
+  const { data: demoStatus } = useQuery({ queryKey: ['demo-status'], queryFn: () => demoApi.status().then(r => r.data.data).catch(() => ({ enabled: false })), staleTime: Infinity })
+  const isDemo = !!demoStatus?.enabled
   const navigate = useNavigate()
   const { user: authUser } = useAuthStore()
 
@@ -249,7 +252,8 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Change Password */}
+          {/* Change Password (hidden on the demo installation) */}
+          {!isDemo && (
           <div className="bg-white rounded-2xl border overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3.5 border-b bg-gray-50">
               <h2 className="text-sm font-semibold text-gray-900">Change Password</h2>
@@ -303,6 +307,7 @@ export default function ProfilePage() {
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
       <UnsavedChangesDialog open={showConfirm} onConfirm={doCancel} onCancel={() => setShowConfirm(false)} />
