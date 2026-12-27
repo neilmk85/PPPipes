@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -6,10 +6,9 @@ import {
 } from 'recharts'
 import {
   ArrowLeft, Factory, Truck, IndianRupee, Wallet, ClipboardList, ShieldAlert, Package, TrendingUp,
-  TrendingDown, Minus, Loader2, AlertTriangle, Boxes, Receipt,
+  TrendingDown, Minus, Loader2, AlertTriangle, Boxes, Receipt, Calendar, ChevronDown, Check,
 } from 'lucide-react'
 import { kpiApi } from '@/services/api'
-import { DateRangePicker } from '@/components/DateRangePicker'
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 const iso = (d: Date) => {
@@ -24,6 +23,89 @@ function money(n: number | undefined | null) {
   return `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
 }
 const pct = (a: number, b: number) => (b > 0 ? (a / b) * 100 : 0)
+
+
+// ─── period dropdown ────────────────────────────────────────────────────────
+type PresetKey = 'today' | 'yesterday' | 'this_week' | 'last_week' | 'this_month' | 'last_month' | 'this_quarter' | 'this_year'
+const PRESETS: { key: PresetKey; label: string }[] = [
+  { key: 'today', label: 'Today' },
+  { key: 'yesterday', label: 'Yesterday' },
+  { key: 'this_week', label: 'This Week' },
+  { key: 'last_week', label: 'Last Week' },
+  { key: 'this_month', label: 'This Month' },
+  { key: 'last_month', label: 'Last Month' },
+  { key: 'this_quarter', label: 'This Quarter' },
+  { key: 'this_year', label: 'This Year' },
+]
+function resolvePreset(key: PresetKey): { from: string; to: string } {
+  const t = new Date()
+  const day = (d: Date) => iso(d)
+  const weekStart = (d: Date) => { const r = new Date(d); const w = r.getDay() || 7; r.setDate(r.getDate() - w + 1); return r }
+  switch (key) {
+    case 'today': return { from: day(t), to: day(t) }
+    case 'yesterday': { const y = new Date(t); y.setDate(y.getDate() - 1); return { from: day(y), to: day(y) } }
+    case 'this_week': return { from: day(weekStart(t)), to: day(t) }
+    case 'last_week': { const e = weekStart(t); e.setDate(e.getDate() - 1); const b = new Date(e); b.setDate(b.getDate() - 6); return { from: day(b), to: day(e) } }
+    case 'this_month': return { from: day(new Date(t.getFullYear(), t.getMonth(), 1)), to: day(t) }
+    case 'last_month': return { from: day(new Date(t.getFullYear(), t.getMonth() - 1, 1)), to: day(new Date(t.getFullYear(), t.getMonth(), 0)) }
+    case 'this_quarter': return { from: day(new Date(t.getFullYear(), Math.floor(t.getMonth() / 3) * 3, 1)), to: day(t) }
+    case 'this_year': return { from: day(new Date(t.getFullYear(), 0, 1)), to: day(t) }
+  }
+}
+
+function PeriodDropdown({ from, to, preset, onPreset, onCustom }: {
+  from: string; to: string; preset: PresetKey | 'custom'
+  onPreset: (k: PresetKey) => void; onCustom: (f: string, t: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [cf, setCf] = useState(from)
+  const [ct, setCt] = useState(to)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [])
+  useEffect(() => { setCf(from); setCt(to) }, [from, to])
+  const label = preset === 'custom' ? 'Custom range' : PRESETS.find(p => p.key === preset)?.label
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen(v => !v)}
+        className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl border border-gray-300 bg-white text-gray-800 shadow-sm hover:border-blue-500 hover:text-blue-700 transition-colors">
+        <Calendar size={16} />
+        <span>{label}</span>
+        <span className="text-xs font-normal text-gray-500 tabular-nums hidden sm:inline">{from} to {to}</span>
+        <ChevronDown size={15} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-gray-100 z-50">
+          <div className="p-2">
+            {PRESETS.map(p => (
+              <button key={p.key} onClick={() => { onPreset(p.key); setOpen(false) }}
+                className={`w-full flex items-center justify-between text-left px-3 py-2 text-sm rounded-lg transition-colors ${preset === p.key ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'}`}>
+                {p.label}{preset === p.key && <Check size={15} />}
+              </button>
+            ))}
+          </div>
+          <div className="border-t border-gray-100 mx-3" />
+          <div className="p-3 space-y-2">
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Custom date range</p>
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className="text-xs text-gray-500 block mb-0.5">From</label>
+                <input type="date" value={cf} max={ct || undefined} onChange={e => setCf(e.target.value)} className="w-full px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400" /></div>
+              <div><label className="text-xs text-gray-500 block mb-0.5">To</label>
+                <input type="date" value={ct} min={cf || undefined} onChange={e => setCt(e.target.value)} className="w-full px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400" /></div>
+            </div>
+            <button disabled={!cf || !ct || cf > ct} onClick={() => { onCustom(cf, ct); setOpen(false) }}
+              className="w-full py-2 text-sm font-semibold bg-blue-600 text-white rounded-lg disabled:opacity-40 hover:bg-blue-700">
+              Apply custom range
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 const STAGES: { key: string; label: string }[] = [
   { key: 'FABRICATION', label: 'Fabrication' },
@@ -101,9 +183,8 @@ function Bar100({ value, color }: { value: number; color: string }) {
 // ─── page ───────────────────────────────────────────────────────────────────
 export default function KpiDashboardPage() {
   const navigate = useNavigate()
-  const now = new Date()
-  const [from, setFrom] = useState(iso(new Date(now.getFullYear(), now.getMonth(), 1)))
-  const [to, setTo] = useState(iso(now))
+  const [preset, setPreset] = useState<PresetKey | 'custom'>('this_month')
+  const [{ from, to }, setRange] = useState(() => resolvePreset('this_month'))
 
   const { data, isLoading, isError, isFetching } = useQuery({
     queryKey: ['kpi-dashboard', from, to],
@@ -125,7 +206,7 @@ export default function KpiDashboardPage() {
   const periodDays = data?.days ?? 1
 
   return (
-    <div className="p-6 max-w-[1400px] mx-auto">
+    <div className="p-6 w-full">
       {/* header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -139,7 +220,9 @@ export default function KpiDashboardPage() {
         </div>
         <div className="flex items-center gap-3">
           {isFetching && <Loader2 size={16} className="animate-spin text-gray-400" />}
-          <DateRangePicker fromDate={from} toDate={to} onChange={(f, t) => { if (f && t) { setFrom(f); setTo(t) } }} variant="light" />
+          <PeriodDropdown from={from} to={to} preset={preset}
+            onPreset={k => { setPreset(k); setRange(resolvePreset(k)) }}
+            onCustom={(f, t) => { setPreset('custom'); setRange({ from: f, to: t }) }} />
         </div>
       </div>
       {data && (
