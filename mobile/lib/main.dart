@@ -6,6 +6,7 @@ import 'package:in_app_update/in_app_update.dart';
 import 'providers/auth_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
+import 'screens/dashboard/kpi_dashboard_screen.dart';
 import 'screens/pos/pos_screen.dart';
 import 'screens/products/products_screen.dart';
 import 'screens/inventory/inventory_screen.dart';
@@ -87,6 +88,7 @@ class PosApp extends ConsumerWidget {
           builder: (ctx, state, child) => _AppShell(child: child),
           routes: [
             GoRoute(path: '/dashboard',   builder: (_, __) => const DashboardScreen()),
+            GoRoute(path: '/kpi',         builder: (_, __) => const KpiDashboardScreen()),
             GoRoute(path: '/pos',         builder: (_, __) => const POSScreen()),
             GoRoute(path: '/sales-orders',builder: (_, __) => const SalesOrdersScreen()),
             GoRoute(path: '/purchases',         builder: (_, __) => const PurchasesScreen()),

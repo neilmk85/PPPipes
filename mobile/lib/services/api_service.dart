@@ -911,6 +911,13 @@ class ApiService {
   }
 
   // ---- Extended Reports ----
+  Future<Map<String, dynamic>> getKpiDashboard(String from, String to) async {
+    final res = await _dio.get('/kpi/dashboard', queryParameters: {'from': from, 'to': to});
+    final d = res.data;
+    if (d is Map && d['data'] is Map) return Map<String, dynamic>.from(d['data'] as Map);
+    return Map<String, dynamic>.from(d as Map);
+  }
+
   Future<List<dynamic>> getDebtorsLedger(String from, String to, int outletId) async {
     final res = await _dio.get('/reports/debtors-ledger', queryParameters: {'from': from, 'to': to, 'outletId': outletId});
     final data = res.data['data'];

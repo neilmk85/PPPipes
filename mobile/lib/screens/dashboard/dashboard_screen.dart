@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:pos_mobile/main.dart';
@@ -436,6 +437,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(child: _buildHero()),
+          if (isAdmin || roles.contains('MANAGER') ||
+              (ref.watch(authProvider).user?.permissions ?? []).contains('VIEW_REPORTS'))
+            SliverToBoxAdapter(child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: FilledButton.icon(
+                onPressed: () => context.push('/kpi'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFD97706),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.bar_chart_rounded),
+                label: const Text('KPI Dashboard', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              ),
+            )),
           SliverPadding(
             padding: const EdgeInsets.all(12),
             sliver: SliverList(delegate: SliverChildListDelegate([
