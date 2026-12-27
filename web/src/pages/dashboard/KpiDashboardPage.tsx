@@ -13,6 +13,8 @@ import { kpiApi } from '@/services/api'
 // ─── helpers ────────────────────────────────────────────────────────────────
 const dmy = (v?: string | null) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)}-${v.slice(5, 7)}-${v.slice(0, 4)}` : (v ?? ''))
 const parseDmy = (v: string) => { const m = v.trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/); if (!m) return ''; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getFullYear() === +m[3] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[1] ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '' }
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+const longDate = (v?: string | null) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)} ${MON[+v.slice(5, 7) - 1]} ${v.slice(0, 4)}` : (v ?? ''))
 const iso = (d: Date) => {
   const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
   return z.toISOString().split('T')[0]
@@ -228,9 +230,22 @@ export default function KpiDashboardPage() {
         </div>
       </div>
       {data && (
-        <p className="text-xs text-gray-400 mt-2">
-          Showing {dmy(data.from)} to {dmy(data.to)} ({periodDays} day{periodDays > 1 ? 's' : ''}). Compared with {dmy(data.prevFrom)} to {dmy(data.prevTo)}.
-        </p>
+        <div className="mt-3 flex flex-wrap items-stretch gap-3">
+          <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600">Showing</div>
+            <div className="text-base font-bold text-blue-950" style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}>
+              {longDate(data.from)} <span className="font-normal text-blue-400 mx-1">to</span> {longDate(data.to)}
+            </div>
+            <div className="text-xs text-blue-700">{periodDays} day{periodDays > 1 ? 's' : ''}</div>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Compared with</div>
+            <div className="text-base font-bold text-amber-950" style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}>
+              {longDate(data.prevFrom)} <span className="font-normal text-amber-400 mx-1">to</span> {longDate(data.prevTo)}
+            </div>
+            <div className="text-xs text-amber-700">the {periodDays} days just before</div>
+          </div>
+        </div>
       )}
 
       {isLoading && <div className="flex justify-center py-24"><Loader2 className="animate-spin text-gray-400" /></div>}
