@@ -1,0 +1,346 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import {
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, AreaChart, Area,
+} from 'recharts'
+import {
+  ArrowLeft, Factory, Truck, IndianRupee, Wallet, ClipboardList, ShieldAlert, Package, TrendingUp,
+  TrendingDown, Minus, Loader2, AlertTriangle, Boxes, Receipt,
+} from 'lucide-react'
+import { kpiApi } from '@/services/api'
+import { DateRangePicker } from '@/components/DateRangePicker'
+
+// ─── helpers ────────────────────────────────────────────────────────────────
+const iso = (d: Date) => {
+  const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+  return z.toISOString().split('T')[0]
+}
+const num = (n: number | undefined | null) => Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })
+function money(n: number | undefined | null) {
+  const v = Number(n ?? 0), a = Math.abs(v)
+  if (a >= 1e7) return `₹${(v / 1e7).toFixed(2)} Cr`
+  if (a >= 1e5) return `₹${(v / 1e5).toFixed(2)} L`
+  return `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+}
+const pct = (a: number, b: number) => (b > 0 ? (a / b) * 100 : 0)
+
+const STAGES: { key: string; label: string }[] = [
+  { key: 'FABRICATION', label: 'Fabrication' },
+  { key: 'FABRICATION_TESTING', label: 'Fab. Testing' },
+  { key: 'MOULDING', label: 'Moulding' },
+  { key: 'SPINNING', label: 'Spinning' },
+  { key: 'DEMOULDING', label: 'Demoulding' },
+  { key: 'CURING_1', label: 'Curing 1' },
+  { key: 'WINDING', label: 'Winding' },
+  { key: 'WINDING_2', label: 'Winding 2' },
+  { key: 'COATING', label: 'Coating' },
+  { key: 'COATING_2', label: 'Coating 2' },
+  { key: 'CURING_2', label: 'Curing 2' },
+  { key: 'FINAL_TESTING', label: 'Final Testing' },
+]
+
+function Delta({ cur, prev, invert = false }: { cur: number; prev: number; invert?: boolean }) {
+  if (!prev && !cur) return <span className="text-xs text-gray-400 flex items-center gap-1"><Minus size={12} /> no data</span>
+  if (!prev) return <span className="text-xs text-gray-400">no earlier period data</span>
+  const d = ((cur - prev) / prev) * 100
+  const good = invert ? d <= 0 : d >= 0
+  const Icon = d >= 0 ? TrendingUp : TrendingDown
+  return (
+    <span className={`text-xs font-semibold flex items-center gap-1 ${good ? 'text-emerald-600' : 'text-red-600'}`}>
+      <Icon size={13} /> {d >= 0 ? '+' : ''}{d.toFixed(0)}% <span className="font-normal text-gray-400">vs previous period</span>
+    </span>
+  )
+}
+
+function Tile({ icon, label, value, sub, accent, children }: {
+  icon: React.ReactNode; label: string; value: string; sub?: string; accent: string; children?: React.ReactNode
+}) {
+  return (
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col gap-2">
+      <div className="flex items-center gap-2.5">
+        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white" style={{ background: accent }}>{icon}</div>
+        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{label}</p>
+      </div>
+      <p className="text-3xl font-extrabold text-gray-900 tabular-nums leading-none">{value}</p>
+      {sub && <p className="text-xs text-gray-500">{sub}</p>}
+      {children}
+    </div>
+  )
+}
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-8">
+      <div className="mb-3">
+        <h2 className="text-base font-bold text-gray-900">{title}</h2>
+        {hint && <p className="text-xs text-gray-500">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Card({ title, children, className = '' }: { title?: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`bg-white rounded-2xl border border-gray-100 shadow-sm p-5 ${className}`}>
+      {title && <p className="text-sm font-semibold text-gray-800 mb-3">{title}</p>}
+      {children}
+    </div>
+  )
+}
+
+function Bar100({ value, color }: { value: number; color: string }) {
+  return (
+    <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+      <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: color }} />
+    </div>
+  )
+}
+
+// ─── page ───────────────────────────────────────────────────────────────────
+export default function KpiDashboardPage() {
+  const navigate = useNavigate()
+  const now = new Date()
+  const [from, setFrom] = useState(iso(new Date(now.getFullYear(), now.getMonth(), 1)))
+  const [to, setTo] = useState(iso(now))
+
+  const { data, isLoading, isError, isFetching } = useQuery({
+    queryKey: ['kpi-dashboard', from, to],
+    queryFn: () => kpiApi.dashboard(from, to).then(r => r.data.data),
+    refetchInterval: 5 * 60 * 1000,
+  })
+
+  const p = data?.production, dsp = data?.dispatch, s = data?.sales, c = data?.costs, m = data?.materials
+
+  const stageMap: Record<string, any> = {}
+  ;(p?.stages ?? []).forEach((x: any) => { stageMap[x.stage] = x })
+  const stageData = STAGES.filter(st => stageMap[st.key]).map(st => ({ name: st.label, Completed: stageMap[st.key].completed }))
+  const ft = stageMap['FINAL_TESTING']?.completed ?? 0
+  const totalProcessed = (p?.stages ?? []).reduce((t: number, x: any) => t + x.processed, 0)
+  const totalRejected = (p?.stages ?? []).reduce((t: number, x: any) => t + x.rejected, 0)
+  const rejectPct = pct(totalRejected, totalProcessed)
+  const fulfil = pct(p?.openProduced ?? 0, p?.openPlanned ?? 0)
+  const series = (p?.series ?? []).map((d: any) => ({ ...d, label: d.date.slice(5) }))
+  const periodDays = data?.days ?? 1
+
+  return (
+    <div className="p-6 max-w-[1400px] mx-auto">
+      {/* header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <button onClick={() => navigate('/dashboard')} className="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100" title="Back to dashboard">
+            <ArrowLeft size={18} />
+          </button>
+          <div>
+            <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">KPI Dashboard</h1>
+            <p className="text-sm text-gray-500">P&amp;P Pipe Products: production, dispatch, sales, cash and material at a glance</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {isFetching && <Loader2 size={16} className="animate-spin text-gray-400" />}
+          <DateRangePicker fromDate={from} toDate={to} onChange={(f, t) => { if (f && t) { setFrom(f); setTo(t) } }} variant="light" />
+        </div>
+      </div>
+      {data && (
+        <p className="text-xs text-gray-400 mt-2">
+          Showing {data.from} to {data.to} ({periodDays} day{periodDays > 1 ? 's' : ''}). Compared with {data.prevFrom} to {data.prevTo}.
+        </p>
+      )}
+
+      {isLoading && <div className="flex justify-center py-24"><Loader2 className="animate-spin text-gray-400" /></div>}
+      {isError && <div className="mt-8 p-4 rounded-xl bg-red-50 text-red-700 text-sm flex items-center gap-2"><AlertTriangle size={16} /> Could not load KPI data. You may not have access to reports.</div>}
+
+      {data && (
+        <>
+          {/* headline tiles */}
+          <Section title="Headline KPIs" hint="Pipes produced means pipes that passed Final Testing.">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <Tile icon={<Factory size={18} />} label="Pipes produced" value={num(ft)} accent="#1d4ed8"
+                sub={`${(ft / periodDays).toFixed(1)} pipes per day`}>
+                <Delta cur={ft} prev={p.prevFinalTesting} />
+              </Tile>
+              <Tile icon={<Truck size={18} />} label="Pipes dispatched" value={num(dsp.pipes)} accent="#0f766e"
+                sub={`${num(dsp.loadings)} loadings, ${num(dsp.vehicles)} vehicles`}>
+                <Delta cur={dsp.pipes} prev={dsp.prevPipes} />
+              </Tile>
+              <Tile icon={<IndianRupee size={18} />} label="Invoiced" value={money(s.invoiced)} accent="#7c3aed"
+                sub={`${num(s.invoices)} invoices`}>
+                <Delta cur={s.invoiced} prev={s.prevInvoiced} />
+              </Tile>
+              <Tile icon={<Wallet size={18} />} label="Collected" value={money(s.collected)} accent="#059669"
+                sub={s.invoiced > 0 ? `${pct(s.collected, s.invoiced).toFixed(0)}% of invoiced in this period` : 'payments received in this period'} />
+              <Tile icon={<Receipt size={18} />} label="Receivable" value={money(s.receivable)} accent="#ea580c"
+                sub={`${money(s.overdue)} overdue (${num(s.overdueInvoices)} invoices)`} />
+              <Tile icon={<ClipboardList size={18} />} label="Open order fulfilment" value={`${fulfil.toFixed(0)}%`} accent="#0369a1"
+                sub={`${num(p.openProduced)} of ${num(p.openPlanned)} pipes on ${num(p.openOrders)} open orders`}>
+                <Bar100 value={fulfil} color="#0369a1" />
+              </Tile>
+              <Tile icon={<ShieldAlert size={18} />} label="Rejection rate" value={`${rejectPct.toFixed(1)}%`} accent={rejectPct > 2 ? '#dc2626' : '#16a34a'}
+                sub={`${num(totalRejected)} rejected of ${num(totalProcessed)} processed`} />
+              <Tile icon={<Boxes size={18} />} label="Finished pipes in stock" value={num(p.finishedPipes)} accent="#334155"
+                sub={`${num(p.wipPipes)} more pipes in production stages`} />
+            </div>
+          </Section>
+
+          {/* production */}
+          <Section title="Production" hint="Pipes completed at each stage, and the daily trend.">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              <Card title="Output by stage">
+                {stageData.length === 0 ? <p className="text-sm text-gray-400 py-10 text-center">No production entries in this period.</p> : (
+                  <div style={{ height: 300 }}>
+                    <ResponsiveContainer>
+                      <BarChart data={stageData} margin={{ left: -10, right: 8 }}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} angle={-30} textAnchor="end" height={60} />
+                        <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                        <Tooltip />
+                        <Bar dataKey="Completed" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </Card>
+              <Card title="Daily trend: fabrication, final testing and loading">
+                <div style={{ height: 300 }}>
+                  <ResponsiveContainer>
+                    <AreaChart data={series} margin={{ left: -10, right: 8 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="label" tick={{ fontSize: 11 }} minTickGap={16} />
+                      <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                      <Tooltip />
+                      <Legend />
+                      <Area type="monotone" dataKey="fabrication" name="Fabricated" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.15} />
+                      <Area type="monotone" dataKey="finalTesting" name="Final tested" stroke="#1d4ed8" fill="#1d4ed8" fillOpacity={0.2} />
+                      <Area type="monotone" dataKey="loaded" name="Loaded" stroke="#0f766e" fill="#0f766e" fillOpacity={0.15} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </Card>
+            </div>
+          </Section>
+
+          {/* orders */}
+          <Section title="Open production orders" hint="Progress is pipes passed at Final Testing against the planned quantity. Ordered by planned end date.">
+            <Card>
+              {p.orders.length === 0 ? <p className="text-sm text-gray-400 py-6 text-center">No open production orders.</p> : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500 border-b">
+                        <th className="py-2 pr-4 font-semibold">Order</th>
+                        <th className="py-2 pr-4 font-semibold">Dia (mm)</th>
+                        <th className="py-2 pr-4 font-semibold">Status</th>
+                        <th className="py-2 pr-4 font-semibold text-right">Planned</th>
+                        <th className="py-2 pr-4 font-semibold text-right">Produced</th>
+                        <th className="py-2 pr-4 font-semibold w-56">Progress</th>
+                        <th className="py-2 font-semibold">Planned end</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {p.orders.map((o: any) => {
+                        const pc = pct(o.produced, o.planned)
+                        const late = o.endDate && o.endDate < iso(new Date()) && pc < 100
+                        return (
+                          <tr key={o.poNumber} className="border-b last:border-0">
+                            <td className="py-2.5 pr-4 font-mono text-xs">{o.poNumber}</td>
+                            <td className="py-2.5 pr-4">{o.diameterMm}</td>
+                            <td className="py-2.5 pr-4"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${o.status === 'IN_PROGRESS' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>{o.status === 'IN_PROGRESS' ? 'In progress' : 'Planned'}</span></td>
+                            <td className="py-2.5 pr-4 text-right tabular-nums">{num(o.planned)}</td>
+                            <td className="py-2.5 pr-4 text-right tabular-nums">{num(o.produced)}</td>
+                            <td className="py-2.5 pr-4">
+                              <div className="flex items-center gap-2"><div className="flex-1"><Bar100 value={pc} color={pc >= 100 ? '#16a34a' : '#1d4ed8'} /></div><span className="text-xs tabular-nums w-10 text-right">{pc.toFixed(0)}%</span></div>
+                            </td>
+                            <td className={`py-2.5 text-xs ${late ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>{o.endDate ?? 'not set'}{late ? ' (late)' : ''}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          </Section>
+
+          {/* dispatch + sales */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-4">
+            <Section title="Dispatch" hint="From loading records.">
+              <Card>
+                <div className="grid grid-cols-3 gap-4 text-center mb-4">
+                  <div><p className="text-2xl font-extrabold tabular-nums">{num(dsp.loadings)}</p><p className="text-xs text-gray-500">loadings</p></div>
+                  <div><p className="text-2xl font-extrabold tabular-nums">{num(dsp.pipes)}</p><p className="text-xs text-gray-500">pipes loaded</p></div>
+                  <div><p className="text-2xl font-extrabold tabular-nums">{pct(dsp.invoiced, dsp.loadings).toFixed(0)}%</p><p className="text-xs text-gray-500">loadings invoiced</p></div>
+                </div>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Top customers by pipes loaded</p>
+                {dsp.topCustomers.length === 0 ? <p className="text-sm text-gray-400">No loadings in this period.</p> : (
+                  <div style={{ height: Math.max(120, dsp.topCustomers.length * 40) }}>
+                    <ResponsiveContainer>
+                      <BarChart data={dsp.topCustomers} layout="vertical" margin={{ left: 10, right: 16 }}>
+                        <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
+                        <YAxis type="category" dataKey="name" width={150} tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Bar dataKey="qty" name="Pipes" fill="#0f766e" radius={[0, 4, 4, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </Card>
+            </Section>
+
+            <Section title="Sales and cash" hint="Orders, invoices and money position.">
+              <Card>
+                <div className="grid grid-cols-2 gap-4">
+                  {[
+                    ['New sales orders', `${num(s.newOrders)}`, `worth ${money(s.newOrderValue)}`],
+                    ['Open order book', money(s.openOrderValue), `${num(s.openOrders)} orders not yet delivered`],
+                    ['Receivable', money(s.receivable), `${money(s.overdue)} overdue`],
+                    ['Payable to suppliers', money(c.payable), `${money(c.payableOverdue)} overdue`],
+                    ['Purchases billed', money(c.purchased), `${num(c.purchaseBills)} bills`],
+                    ['Expenses', money(c.expenses), 'recorded in this period'],
+                  ].map(([l, v, sub]) => (
+                    <div key={l} className="rounded-xl bg-gray-50 p-3">
+                      <p className="text-xs text-gray-500">{l}</p>
+                      <p className="text-lg font-bold text-gray-900 tabular-nums">{v}</p>
+                      <p className="text-xs text-gray-400">{sub}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4">
+                  <div className="flex justify-between text-xs text-gray-500 mb-1"><span>Receivable vs payable</span><span>net {money(s.receivable - c.payable)}</span></div>
+                  <div className="h-3 rounded-full overflow-hidden flex bg-gray-100">
+                    <div style={{ width: `${pct(s.receivable, s.receivable + c.payable)}%`, background: '#ea580c' }} title="Receivable" />
+                    <div style={{ width: `${pct(c.payable, s.receivable + c.payable)}%`, background: '#64748b' }} title="Payable" />
+                  </div>
+                  <div className="flex justify-between text-[11px] text-gray-500 mt-1"><span>Receivable {money(s.receivable)}</span><span>Payable {money(c.payable)}</span></div>
+                </div>
+              </Card>
+            </Section>
+          </div>
+
+          {/* materials */}
+          <Section title="Raw material" hint="Cement is shown in tonnes. Low-stock items are raw materials at or below their reorder level.">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+              <Tile icon={<Package size={18} />} label="Silo cement: core" value={`${(m.siloCoreKg / 1000).toFixed(1)} t`} accent="#475569" sub="available for spinning" />
+              <Tile icon={<Package size={18} />} label="Silo cement: coating" value={`${(m.siloCoatingKg / 1000).toFixed(1)} t`} accent="#475569"
+                sub={`${(m.cementUsedKg / 1000).toFixed(1)} t of silo cement used in this period`} />
+              <Tile icon={<AlertTriangle size={18} />} label="Low-stock materials" value={num(m.lowCount)} accent={m.lowCount > 0 ? '#dc2626' : '#16a34a'}
+                sub={`${num(m.cementBags)} cement bags on hand`} />
+            </div>
+            {m.low.length > 0 && (
+              <Card className="mt-4" title="Most below reorder level">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
+                  {m.low.map((x: any) => (
+                    <div key={x.name} className="flex justify-between py-1.5 border-b border-gray-50 text-sm">
+                      <span className="text-gray-700 truncate pr-3">{x.name}</span>
+                      <span className="tabular-nums text-red-600 font-medium whitespace-nowrap">{Number(x.onHand).toFixed(0)} / {x.reorder}</span>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+          </Section>
+        </>
+      )}
+    </div>
+  )
+}
