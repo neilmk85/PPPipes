@@ -224,20 +224,21 @@ export default function KpiDashboardPage() {
         </div>
         <div className="flex items-center gap-3">
         {data && (
-        <div className="flex flex-wrap items-stretch gap-3">
-          <div className="rounded-xl border border-blue-200 bg-white px-4 py-2">
+        <div className="flex flex-wrap items-stretch rounded-xl border border-blue-200 bg-white">
+          <div className="px-4 py-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600">Showing</div>
             <div className="text-base font-bold text-blue-950">
               {longDate(data.from)} <span className="font-normal text-blue-400 mx-1">to</span> {longDate(data.to)}
             </div>
             <div className="text-xs text-blue-700">{periodDays} day{periodDays > 1 ? 's' : ''}</div>
           </div>
-          <div className="rounded-xl border border-amber-200 bg-white px-4 py-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Compared with</div>
-            <div className="text-base font-bold text-amber-950">
-              {longDate(data.prevFrom)} <span className="font-normal text-amber-400 mx-1">to</span> {longDate(data.prevTo)}
+          <div className="w-px bg-blue-200 my-2" />
+          <div className="px-4 py-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600">Compared with</div>
+            <div className="text-base font-bold text-blue-950">
+              {longDate(data.prevFrom)} <span className="font-normal text-blue-400 mx-1">to</span> {longDate(data.prevTo)}
             </div>
-            <div className="text-xs text-amber-700">the {periodDays} days just before</div>
+            <div className="text-xs text-blue-700">the {periodDays} days just before</div>
           </div>
         </div>
         )}
