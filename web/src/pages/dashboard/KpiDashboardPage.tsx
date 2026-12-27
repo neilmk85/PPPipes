@@ -11,6 +11,8 @@ import {
 import { kpiApi } from '@/services/api'
 
 // ─── helpers ────────────────────────────────────────────────────────────────
+const dmy = (v?: string | null) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)}-${v.slice(5, 7)}-${v.slice(0, 4)}` : (v ?? ''))
+const parseDmy = (v: string) => { const m = v.trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/); if (!m) return ''; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getFullYear() === +m[3] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[1] ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '' }
 const iso = (d: Date) => {
   const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
   return z.toISOString().split('T')[0]
@@ -58,15 +60,15 @@ function PeriodDropdown({ from, to, preset, onPreset, onCustom }: {
   onPreset: (k: PresetKey) => void; onCustom: (f: string, t: string) => void
 }) {
   const [open, setOpen] = useState(false)
-  const [cf, setCf] = useState(from)
-  const [ct, setCt] = useState(to)
+  const [cf, setCf] = useState(dmy(from))
+  const [ct, setCt] = useState(dmy(to))
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
     document.addEventListener('mousedown', h)
     return () => document.removeEventListener('mousedown', h)
   }, [])
-  useEffect(() => { setCf(from); setCt(to) }, [from, to])
+  useEffect(() => { setCf(dmy(from)); setCt(dmy(to)) }, [from, to])
   const label = preset === 'custom' ? 'Custom range' : PRESETS.find(p => p.key === preset)?.label
   return (
     <div className="relative" ref={ref}>
@@ -74,7 +76,7 @@ function PeriodDropdown({ from, to, preset, onPreset, onCustom }: {
         className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl border border-gray-300 bg-white text-gray-800 shadow-sm hover:border-blue-500 hover:text-blue-700 transition-colors">
         <Calendar size={16} />
         <span>{label}</span>
-        <span className="text-xs font-normal text-gray-500 tabular-nums hidden sm:inline">{from} to {to}</span>
+        <span className="text-xs font-normal text-gray-500 tabular-nums hidden sm:inline">{dmy(from)} to {dmy(to)}</span>
         <ChevronDown size={15} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
@@ -92,11 +94,11 @@ function PeriodDropdown({ from, to, preset, onPreset, onCustom }: {
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Custom date range</p>
             <div className="grid grid-cols-2 gap-2">
               <div><label className="text-xs text-gray-500 block mb-0.5">From</label>
-                <input type="date" value={cf} max={ct || undefined} onChange={e => setCf(e.target.value)} className="w-full px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400" /></div>
+                <input type="text" inputMode="numeric" placeholder="dd-mm-yyyy" value={cf} onChange={e => setCf(e.target.value)} className="w-full px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400" /></div>
               <div><label className="text-xs text-gray-500 block mb-0.5">To</label>
-                <input type="date" value={ct} min={cf || undefined} onChange={e => setCt(e.target.value)} className="w-full px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400" /></div>
+                <input type="text" inputMode="numeric" placeholder="dd-mm-yyyy" value={ct} onChange={e => setCt(e.target.value)} className="w-full px-2 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400" /></div>
             </div>
-            <button disabled={!cf || !ct || cf > ct} onClick={() => { onCustom(cf, ct); setOpen(false) }}
+            <button disabled={!parseDmy(cf) || !parseDmy(ct) || parseDmy(cf) > parseDmy(ct)} onClick={() => { onCustom(parseDmy(cf), parseDmy(ct)); setOpen(false) }}
               className="w-full py-2 text-sm font-semibold bg-blue-600 text-white rounded-lg disabled:opacity-40 hover:bg-blue-700">
               Apply custom range
             </button>
@@ -202,7 +204,7 @@ export default function KpiDashboardPage() {
   const totalRejected = (p?.stages ?? []).reduce((t: number, x: any) => t + x.rejected, 0)
   const rejectPct = pct(totalRejected, totalProcessed)
   const fulfil = pct(p?.openProduced ?? 0, p?.openPlanned ?? 0)
-  const series = (p?.series ?? []).map((d: any) => ({ ...d, label: d.date.slice(5) }))
+  const series = (p?.series ?? []).map((d: any) => ({ ...d, label: dmy(d.date).slice(0, 5) }))
   const periodDays = data?.days ?? 1
 
   return (
@@ -227,7 +229,7 @@ export default function KpiDashboardPage() {
       </div>
       {data && (
         <p className="text-xs text-gray-400 mt-2">
-          Showing {data.from} to {data.to} ({periodDays} day{periodDays > 1 ? 's' : ''}). Compared with {data.prevFrom} to {data.prevTo}.
+          Showing {dmy(data.from)} to {dmy(data.to)} ({periodDays} day{periodDays > 1 ? 's' : ''}). Compared with {dmy(data.prevFrom)} to {dmy(data.prevTo)}.
         </p>
       )}
 
@@ -334,7 +336,7 @@ export default function KpiDashboardPage() {
                             <td className="py-2.5 pr-4">
                               <div className="flex items-center gap-2"><div className="flex-1"><Bar100 value={pc} color={pc >= 100 ? '#16a34a' : '#1d4ed8'} /></div><span className="text-xs tabular-nums w-10 text-right">{pc.toFixed(0)}%</span></div>
                             </td>
-                            <td className={`py-2.5 text-xs ${late ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>{o.endDate ?? 'not set'}{late ? ' (late)' : ''}</td>
+                            <td className={`py-2.5 text-xs ${late ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>{o.endDate ? dmy(o.endDate) : 'not set'}{late ? ' (late)' : ''}</td>
                           </tr>
                         )
                       })}
