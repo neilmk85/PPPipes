@@ -1833,6 +1833,13 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 	productionOrderService := service.NewProductionOrderService(db)
 	productionOrderHandler := handler.NewProductionOrderHandler(productionOrderService, costSheetService)
 
+	kpiHandler := handler.NewKPIHandler(db, productionOrderService)
+	mux.HandleFunc("GET /api/kpi/dashboard", middleware.Chain(
+		kpiHandler.Dashboard,
+		middleware.Authenticate(db),
+		middleware.RequireRoleOrPermission("VIEW_REPORTS", "SUPER_ADMIN", "ADMIN", "MANAGER"),
+	))
+
 	productionEntryService := service.NewProductionEntryService(db, costSheetService)
 	productionEntryHandler := handler.NewProductionEntryHandler(productionEntryService)
 

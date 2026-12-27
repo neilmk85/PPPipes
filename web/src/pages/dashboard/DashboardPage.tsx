@@ -1,10 +1,11 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { inventoryApi, productionOrderApi, pipeConfigApi } from '@/services/api'
+import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 import {
   Package, Layers, Weight, AlertTriangle, GitBranch,
-  Calendar, ChevronDown, X, CheckCircle2,
+  Calendar, ChevronDown, X, CheckCircle2, BarChart3,
 } from 'lucide-react'
 import DiameterHeatmap from '@/components/DiameterHeatmap'
 
@@ -208,7 +209,9 @@ function DateRangePicker({
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
-  const { outletId } = useAuthStore()
+  const { outletId, hasRole, hasPermission } = useAuthStore()
+  const navigate = useNavigate()
+  const canSeeKpi = hasPermission('VIEW_REPORTS') || hasRole('ADMIN') || hasRole('MANAGER')
   const effectiveOutletId = outletId ?? 1
 
   // Date filter state (applies to Intermediate Stock)
@@ -402,6 +405,16 @@ export default function DashboardPage() {
               <p className="text-xs text-blue-200">Raw material &amp; production stock</p>
             </div>
           </div>
+
+          {/* KPI dashboard button */}
+          {canSeeKpi && (
+            <button
+              onClick={() => navigate('/kpi')}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-blue-950 text-sm font-bold shadow-lg shadow-black/20 transition-colors flex-shrink-0 mx-4"
+            >
+              <BarChart3 size={18} /> KPI Dashboard
+            </button>
+          )}
 
           {/* right — stat strips + date filter inline */}
           <div className="flex items-center divide-x divide-white/10">

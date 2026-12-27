@@ -105,6 +105,7 @@ import BusinessSettingsPage from '@/pages/business/BusinessSettingsPage'
 import LoadingInvoicePage from '@/pages/business/LoadingInvoicePage'
 import PrintInvoicesPage from '@/pages/business/PrintInvoicesPage'
 import SitePage from '@/pages/site/SitePage'
+import KpiDashboardPage from '@/pages/dashboard/KpiDashboardPage'
 import MainContractorPage from '@/pages/site/MainContractorPage'
 import SubContractorPage from '@/pages/site/SubContractorPage'
 import SitesPage from '@/pages/site/SitesPage'
@@ -156,6 +157,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/" element={<Navigate to="/customers" />} />
           <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+          <Route path="/kpi" element={<ProtectedRoute><KpiDashboardPage /></ProtectedRoute>} />
           <Route path="/business" element={<ProtectedRoute><BusinessPage /></ProtectedRoute>} />
           <Route path="/business/cement-bags" element={<ProtectedRoute><CementBagsPage /></ProtectedRoute>} />
           <Route path="/business/cement-chemical" element={<ProtectedRoute><CementChemicalPage /></ProtectedRoute>} />

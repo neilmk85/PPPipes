@@ -1061,3 +1061,8 @@ export const userReplacementApi = {
 }
 
 export default api
+
+export const kpiApi = {
+  dashboard: (from: string, to: string) =>
+    api.get<ApiResponse<any>>('/kpi/dashboard', { params: { from, to } }),
+}
