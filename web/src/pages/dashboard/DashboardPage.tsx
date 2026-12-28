@@ -410,7 +410,7 @@ export default function DashboardPage() {
           {canSeeKpi && (
             <button
               onClick={() => navigate('/kpi')}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-blue-950 text-sm font-bold shadow-lg shadow-black/20 transition-colors flex-shrink-0 mx-4"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-transparent border-2 border-yellow-300 hover:bg-yellow-300/10 text-white text-sm font-bold transition-colors flex-shrink-0 mx-4"
             >
               <BarChart3 size={18} /> KPI Dashboard
             </button>
