@@ -13,6 +13,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
+  static String _lastEmail = '';
+  static String _lastPassword = '';
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
@@ -30,8 +32,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   @override
   void initState() {
     super.initState();
-    _emailCtrl.text    = 'admin@pppipeproducts.com';
-    _passwordCtrl.text = 'admin';
+    // Restore what the user typed if this screen is rebuilt after a failed login.
+    _emailCtrl.text    = _lastEmail;
+    _passwordCtrl.text = _lastPassword;
+    _emailCtrl.addListener(() => _lastEmail = _emailCtrl.text);
+    _passwordCtrl.addListener(() => _lastPassword = _passwordCtrl.text);
     _fadeCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 900));
     _fadeAnim =
