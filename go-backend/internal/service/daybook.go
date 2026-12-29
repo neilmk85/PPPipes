@@ -216,6 +216,9 @@ ORDER BY created_at DESC, ref_id DESC
 
 	entries := make([]DayBookEntry, 0, len(rows))
 	for _, r := range rows {
+		if len(r.Date) > 10 {
+			r.Date = r.Date[:10]
+		}
 		entries = append(entries, DayBookEntry{
 			Date:        r.Date,
 			CreatedAt:   r.CreatedAt,

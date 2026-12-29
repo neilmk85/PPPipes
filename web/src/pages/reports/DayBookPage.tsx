@@ -287,7 +287,7 @@ function DayGroup({ date, entries, onSelect }: { date: string; entries: Entry[];
 
   const displayDate = (() => {
     try {
-      return format(new Date(date + 'T00:00:00'), 'EEEE, d MMMM yyyy')
+      return format(new Date(date.slice(0, 10) + 'T00:00:00'), 'dd/MM/yyyy (EEEE)')
     } catch { return date }
   })()
 
@@ -454,7 +454,7 @@ export default function DayBookPage() {
     const rows = [
       ['Date', 'Time', 'Voucher Type', 'Voucher No', 'Party', 'Narration', 'Debit (₹)', 'Credit (₹)', 'Status'],
       ...filtered.map(e => [
-        e.date,
+        e.date.slice(0, 10).split('-').reverse().join('/'),
         (() => { try { return format(new Date(e.createdAt), 'hh:mm a') } catch { return '' } })(),
         VOUCHER_META[e.voucherType]?.label ?? e.voucherType,
         e.voucherNo,
