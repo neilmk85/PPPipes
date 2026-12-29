@@ -212,8 +212,8 @@ export default function SpinningReportPage() {
     <div className="min-h-screen bg-gray-50">
 
       {/* Hero */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-violet-700 via-violet-600 to-purple-600 px-8 pt-7 pb-6 shadow-[0_8px_40px_rgba(109,40,217,0.30)]">
-        <div className="absolute -top-8 -right-8 w-52 h-52 rounded-full bg-white/5 blur-2xl pointer-events-none" />
+      <div className="relative z-20 bg-gradient-to-br from-violet-700 via-violet-600 to-purple-600 px-8 pt-7 pb-6 shadow-[0_8px_40px_rgba(109,40,217,0.30)]">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none"><div className="absolute -top-8 -right-8 w-52 h-52 rounded-full bg-white/5 blur-2xl" /></div>
         <div className="absolute inset-0 opacity-[0.06] pointer-events-none"
           style={{ backgroundImage: 'radial-gradient(circle,#fff 1px,transparent 1px)', backgroundSize: '24px 24px' }} />
 
