@@ -104,7 +104,7 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
           ),
           title: const Text(
             'Debtors Ledger',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+            style: TextStyle(fontFamily: 'Roboto', fontSize: 16, fontWeight: FontWeight.w500, color: Colors.white),
           ),
           actions: [
             IconButton(icon: const Icon(Icons.date_range, color: Colors.white), onPressed: _pickRange),
@@ -290,9 +290,9 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
 
   Widget _hStat(String value, String label) => Expanded(
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Colors.white))),
+      FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontFamily: 'Roboto', fontSize: 14.5, fontWeight: FontWeight.w500, color: Colors.white))),
       const SizedBox(height: 2),
-      Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: Color(0xFFE5E7EB)), textAlign: TextAlign.center),
+      Text(label, style: const TextStyle(fontFamily: 'Roboto', fontSize: 11, fontWeight: FontWeight.w400, color: Color(0xFFE5E7EB)), textAlign: TextAlign.center),
     ]),
   );
 }
@@ -395,7 +395,7 @@ class _CreditorScreenState extends ConsumerState<CreditorScreen> {
           ),
           title: const Text(
             'Creditors Ledger',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+            style: TextStyle(fontFamily: 'Roboto', fontSize: 16, fontWeight: FontWeight.w500, color: Colors.white),
           ),
           actions: [
             IconButton(icon: const Icon(Icons.date_range, color: Colors.white), onPressed: _pickRange),
@@ -581,9 +581,9 @@ class _CreditorScreenState extends ConsumerState<CreditorScreen> {
 
   Widget _hStat(String value, String label) => Expanded(
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Colors.white))),
+      FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontFamily: 'Roboto', fontSize: 14.5, fontWeight: FontWeight.w500, color: Colors.white))),
       const SizedBox(height: 2),
-      Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: Color(0xFFE5E7EB)), textAlign: TextAlign.center),
+      Text(label, style: const TextStyle(fontFamily: 'Roboto', fontSize: 11, fontWeight: FontWeight.w400, color: Color(0xFFE5E7EB)), textAlign: TextAlign.center),
     ]),
   );
 }
