@@ -318,13 +318,18 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
             const SizedBox(height: 3),
             Text('${r['pipeConfig']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             const SizedBox(height: 2),
-            Text('${_i(r['pipes'])} pipes · ${_basis(r)}',
-                style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+            Text(_basis(r),
+                style: const TextStyle(fontSize: 11, color: Colors.black45)),
           ]),
         ),
         const SizedBox(width: 8),
-        Text('₹${_money.format(_d(r['amount']))}',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('₹${_money.format(_d(r['amount']))}',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 4),
+          Text('${_i(r['pipes'])} pipes',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: _color)),
+        ]),
       ]),
     );
   }
