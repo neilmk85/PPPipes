@@ -325,10 +325,10 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
           alignment: Alignment.centerLeft,
           child: Text('${r['pipeConfig']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 8),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Expanded(
-            child: Text(_basis(r), style: const TextStyle(fontSize: 11, color: Colors.black45)),
+            child: Text(_basis(r), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5))),
           ),
           const SizedBox(width: 8),
           Text('${_i(r['pipes'])} pipes',
