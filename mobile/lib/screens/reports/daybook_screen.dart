@@ -1,3 +1,4 @@
+import '../../widgets/date_filter_dropdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -310,6 +311,10 @@ class _DaybookScreenState extends ConsumerState<DaybookScreen> {
     start: DateTime.now(),
     end: DateTime.now(),
   );
+  BizDateFilter _dateFilter = BizDateFilter(
+      preset: 'today', from: DateTime.now(), to: DateTime.now());
+  final _layerLink = LayerLink();
+  OverlayEntry? _overlayEntry;
 
   final _amtFmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
   final _dateFmt = DateFormat('yyyy-MM-dd');
@@ -323,6 +328,7 @@ class _DaybookScreenState extends ConsumerState<DaybookScreen> {
 
   @override
   void dispose() {
+    _overlayEntry?.remove();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -349,18 +355,29 @@ class _DaybookScreenState extends ConsumerState<DaybookScreen> {
     }
   }
 
-  Future<void> _pickRange() async {
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDateRange: _range,
+  void _pickRange() {
+    if (_overlayEntry != null) { _dismiss(); return; }
+    _overlayEntry = OverlayEntry(
+      builder: (_) => BizDateDropdown(
+        layerLink: _layerLink,
+        filter: _dateFilter,
+        onApply: (f) {
+          final from = f.from ?? DateTime.now();
+          final to = f.to ?? from;
+          setState(() {
+            _dateFilter = f.isActive ? f : BizDateFilter(preset: 'today', from: DateTime.now(), to: DateTime.now());
+            _range = f.isActive ? DateTimeRange(start: from, end: to) : DateTimeRange(start: DateTime.now(), end: DateTime.now());
+          });
+          _dismiss();
+          _load();
+        },
+        onDismiss: _dismiss,
+      ),
     );
-    if (picked != null) {
-      setState(() => _range = picked);
-      _load();
-    }
+    Overlay.of(context).insert(_overlayEntry!);
   }
+
+  void _dismiss() { _overlayEntry?.remove(); _overlayEntry = null; }
 
   Set<String> get _allTypes {
     final types = <String>{};
@@ -673,7 +690,7 @@ class _DaybookScreenState extends ConsumerState<DaybookScreen> {
           title: const Text('Day Book',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: Colors.white)),
           actions: [
-            IconButton(icon: const Icon(Icons.date_range, color: Colors.white), onPressed: _pickRange),
+            CompositedTransformTarget(link: _layerLink, child: IconButton(icon: const Icon(Icons.date_range, color: Colors.white), onPressed: _pickRange)),
             IconButton(icon: const Icon(Icons.refresh, color: Colors.white), onPressed: _load),
           ],
           flexibleSpace: FlexibleSpaceBar(
