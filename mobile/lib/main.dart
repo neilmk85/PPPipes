@@ -183,6 +183,7 @@ class PosApp extends ConsumerWidget {
           brightness: Brightness.dark,
         ),
       ),
+      themeMode: ThemeMode.light, // screens are designed light; ignore phone dark mode
       routerConfig: router,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
