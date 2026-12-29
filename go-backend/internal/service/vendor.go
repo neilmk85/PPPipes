@@ -93,6 +93,39 @@ func (vs *VendorService) Delete(id int) error {
 	return vs.db.Model(vendor).Update("is_active", false).Error
 }
 
+// VendorUsage is a count of records linked to a vendor.
+type VendorUsage struct {
+	Label string `json:"label"`
+	Count int64  `json:"count"`
+}
+
+// Usage returns how many records of each kind are linked to the vendor.
+func (vs *VendorService) Usage(id int) ([]VendorUsage, error) {
+	if _, err := vs.GetByID(id); err != nil {
+		return nil, err
+	}
+	items := []struct{ table, label string }{
+		{"purchase_orders", "Purchase orders"},
+		{"purchase_bills", "Purchase bills"},
+		{"vendor_payments", "Payments made"},
+		{"vendor_credits", "Vendor credits"},
+		{"tds_deductions", "TDS deductions"},
+		{"biz_third_party_pipe_purchases", "Third-party pipe purchases"},
+		{"process_contractor_assignments", "Contractor assignments"},
+	}
+	out := []VendorUsage{}
+	for _, it := range items {
+		var n int64
+		if err := vs.db.Table(it.table).Where("supplier_id = ?", id).Count(&n).Error; err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			out = append(out, VendorUsage{Label: it.label, Count: n})
+		}
+	}
+	return out, nil
+}
+
 // ImportCSV imports vendors from a CSV file
 func (vs *VendorService) ImportCSV(file io.Reader) (imported int, err error) {
 	reader := csv.NewReader(file)

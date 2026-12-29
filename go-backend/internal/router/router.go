@@ -885,6 +885,10 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 		vendorHandler.GetByID,
 		middleware.Authenticate(db),
 	))
+	mux.HandleFunc("GET /api/vendors/{id}/usage", middleware.Chain(
+		vendorHandler.Usage,
+		middleware.Authenticate(db),
+	))
 	mux.HandleFunc("POST /api/vendors", middleware.Chain(
 		vendorHandler.Create,
 		middleware.Authenticate(db),

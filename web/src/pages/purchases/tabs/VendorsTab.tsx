@@ -114,6 +114,7 @@ export default function VendorsTab() {
   const [search, setSearch] = useState('')
   const [modal, setModal] = useState<{ open: boolean; vendor?: any }>({ open: false })
   const [showImport, setShowImport] = useState(false)
+  const [confirmDel, setConfirmDel] = useState<{ vendor: any; usage: { label: string; count: number }[] | null } | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
   const exportRef = useRef<HTMLDivElement>(null)
@@ -152,7 +153,7 @@ export default function VendorsTab() {
 
   const deleteMut = useMutation({
     mutationFn: (id: number) => api.delete(`/vendors/${id}`),
-    onSuccess: () => { toast.success('Vendor deleted'); qc.invalidateQueries({ queryKey: ['vendors'] }) },
+    onSuccess: () => { toast.success('Vendor deleted'); setConfirmDel(null); qc.invalidateQueries({ queryKey: ['vendors'] }) },
     onError: () => toast.error('Failed to delete vendor'),
   })
 
@@ -245,7 +246,10 @@ export default function VendorsTab() {
                   className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg">
                   <Pencil size={15} />
                 </button>
-                <button onClick={() => deleteMut.mutate(v.id)}
+                <button onClick={() => {
+                  setConfirmDel({ vendor: v, usage: null })
+                  vendorApi.getUsage(v.id).then(r => setConfirmDel(c => c && c.vendor.id === v.id ? { ...c, usage: r.data.data ?? [] } : c)).catch(() => setConfirmDel(c => c ? { ...c, usage: [] } : c))
+                }}
                   className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg">
                   <Trash2 size={15} />
                 </button>
@@ -255,6 +259,34 @@ export default function VendorsTab() {
         </div>
       )}
 
+      {confirmDel && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+            <h3 className="text-lg font-semibold text-gray-900">Delete this vendor?</h3>
+            <p className="mt-2 text-sm text-gray-700"><span className="font-semibold">{confirmDel.vendor.name}</span> will be removed from the vendors list and from all vendor dropdowns.</p>
+            <div className="mt-3 text-sm text-gray-600">
+              {confirmDel.usage === null ? (
+                <span className="flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Checking linked records...</span>
+              ) : confirmDel.usage.length === 0 ? (
+                <span>No records are linked to this vendor.</span>
+              ) : (
+                <>
+                  <p className="mb-1 font-medium text-amber-700">Records linked to this vendor:</p>
+                  <ul className="list-disc pl-5 space-y-0.5">
+                    {confirmDel.usage.map(u => <li key={u.label}>{u.label}: <span className="font-semibold">{u.count}</span></li>)}
+                  </ul>
+                  <p className="mt-2 text-xs text-gray-500">These records are kept and will still show this vendor's name.</p>
+                </>
+              )}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setConfirmDel(null)} className="px-4 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50">Cancel</button>
+              <button disabled={confirmDel.usage === null || deleteMut.isPending} onClick={() => deleteMut.mutate(confirmDel.vendor.id)}
+                className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50">Delete vendor</button>
+            </div>
+          </div>
+        </div>
+      )}
       {modal.open && (
         <VendorModal
           vendor={modal.vendor}

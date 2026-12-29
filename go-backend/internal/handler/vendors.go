@@ -162,6 +162,21 @@ func (vh *VendorHandler) Update(w http.ResponseWriter, r *http.Request) {
 	util.SendSuccess(w, "Vendor updated", vendor)
 }
 
+// Usage GET /api/vendors/{id}/usage
+func (vh *VendorHandler) Usage(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		util.SendError(w, http.StatusBadRequest, "Invalid vendor ID")
+		return
+	}
+	usage, err := vh.service.Usage(id)
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+	util.SendSuccess(w, "OK", usage)
+}
+
 // Delete DELETE /api/vendors/{id}
 func (vh *VendorHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
