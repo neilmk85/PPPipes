@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { productionOrderApi } from '@/services/api'
 import { Layers, Loader2, Calendar, ChevronDown, X } from 'lucide-react'
+import { stageVisible } from '@/config/stages'
 
 // ── Stage definitions (in production order) ──────────────────────────────────
 const STAGES = [
@@ -18,7 +19,7 @@ const STAGES = [
   { key: 'curing2',            label: 'Curing 2' },
   { key: 'finalTesting',       label: 'Final Testing' },
   { key: 'pdi',                label: 'PDI' },
-]
+].filter(s => stageVisible(s.key))
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 function isoDate(d: Date) { return d.toISOString().split('T')[0] }

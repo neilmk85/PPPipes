@@ -8,10 +8,11 @@ import {
 import toast from 'react-hot-toast'
 import { businessRateConfigApi, processContractorApi, type BusinessRateConfig } from '@/services/businessApi'
 import { vendorApi } from '@/services/api'
+import { stageVisible } from '@/config/stages'
 
 // ─── Field config ─────────────────────────────────────────────────────────────
 
-const RATE_FIELDS: {
+const RATE_FIELDS_ALL: {
   key:         keyof Omit<BusinessRateConfig, 'id' | 'createdAt' | 'updatedAt'>
   label:       string
   unit:        string
@@ -93,6 +94,7 @@ const RATE_FIELDS: {
     iconColor:   'text-cyan-600',
   },
 ]
+const RATE_FIELDS = RATE_FIELDS_ALL.filter(f => stageVisible(f.key))
 
 function fmt(val: string) {
   const n = parseFloat(val)
@@ -109,7 +111,7 @@ const PROCESSES: { type: string; label: string; color: string; dotColor: string 
   { type: 'SPINNING_EXTRA_LARGE_BED', label: 'Spinning — Extra Large Bed', color: 'bg-indigo-50 border-indigo-200', dotColor: 'bg-indigo-500' },
   { type: 'COATING',                  label: 'Coating',                    color: 'bg-blue-50 border-blue-200',     dotColor: 'bg-blue-500'   },
   { type: 'COATING_2',                label: 'Coating 2',                  color: 'bg-teal-50 border-teal-200',     dotColor: 'bg-teal-500'   },
-]
+].filter(s => stageVisible(s.type))
 
 function ProcessContractorsSection() {
   const qc = useQueryClient()

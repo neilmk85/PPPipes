@@ -8,6 +8,7 @@ import {
   Calendar, ChevronDown, X, CheckCircle2, BarChart3,
 } from 'lucide-react'
 import DiameterHeatmap from '@/components/DiameterHeatmap'
+import { stageVisible } from '@/config/stages'
 
 function fmt(n: any, decimals = 2) {
   const v = parseFloat(String(n ?? 0))
@@ -268,7 +269,7 @@ export default function DashboardPage() {
     }).then(r => r.data.data ?? []),
   })
 
-  const ALL_STAGES = [
+  const ALL_STAGES = ([
     { key: 'fabrication',        label: 'Fabrication',    color: 'text-slate-600'   },
     { key: 'fabricationTesting', label: 'Fab. Testing',   color: 'text-purple-600'  },
     { key: 'moulding',           label: 'Moulding',       color: 'text-pink-600'    },
@@ -282,7 +283,7 @@ export default function DashboardPage() {
     { key: 'curing2',            label: 'Curing 2',       color: 'text-sky-600'     },
     { key: 'finalTesting',       label: 'Final Testing',  color: 'text-emerald-600' },
     { key: 'pdi',                label: 'PDI',            color: 'text-amber-600'   },
-  ] as const
+  ] as const).filter(s => stageVisible(s.key))
 
   const allStagesTotal = (allStagesStock as any[]).reduce((s: number, r: any) => s + r.total, 0)
 

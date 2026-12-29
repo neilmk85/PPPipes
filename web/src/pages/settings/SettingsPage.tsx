@@ -11,6 +11,7 @@ import { useQuery, useMutation, useQueryClient, useQueries } from '@tanstack/rea
 import { coatingRatesApi, type CoatingContractorRate, businessRateConfigApi } from '@/services/businessApi'
 import { taxGroupApi, rolesApi, outletApi, integrationApi, staffApi, userCardPermissionsApi, roleCardPermissionsApi } from '@/services/api'
 import { useAuthStore } from '@/store/authStore'
+import { stageVisible } from '@/config/stages'
 
 const tabs = [
   { key: 'outlet',           label: 'Factory',          icon: <Store size={13} />,          desc: 'Manage your factory details and business information' },
@@ -1306,7 +1307,7 @@ const CARD_PERMISSION_PCCP = [
   { key: 'CURING_2',            label: 'Curing 2' },
   { key: 'FINAL_TESTING',       label: 'Final Testing' },
   { key: 'PDI',                 label: 'PDI' },
-]
+].filter(s => stageVisible(s.key))
 
 const CARD_CATEGORIES = ['Production', 'Quality', 'Operations', 'Materials', 'Logistics', 'HR', 'Sales']
 

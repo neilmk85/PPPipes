@@ -9,6 +9,7 @@ import {
   TrendingDown, Minus, Loader2, AlertTriangle, Boxes, Receipt, Calendar, ChevronDown, Check,
 } from 'lucide-react'
 import { kpiApi } from '@/services/api'
+import { stageVisible } from '@/config/stages'
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 const dmy = (v?: string | null) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(8, 10)}-${v.slice(5, 7)}-${v.slice(0, 4)}` : (v ?? ''))
@@ -124,7 +125,7 @@ const STAGES: { key: string; label: string }[] = [
   { key: 'COATING_2', label: 'Coating 2' },
   { key: 'CURING_2', label: 'Curing 2' },
   { key: 'FINAL_TESTING', label: 'Final Testing' },
-]
+].filter(s => stageVisible(s.key))
 
 function Delta({ cur, prev, invert = false }: { cur: number; prev: number; invert?: boolean }) {
   if (!prev && !cur) return <span className="text-xs text-gray-400 flex items-center gap-1"><Minus size={12} /> no data</span>

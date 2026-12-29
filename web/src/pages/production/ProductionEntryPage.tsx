@@ -11,6 +11,7 @@ import {
 import { productionOrderApi, productionEntryApi, loadingRecordApi, pdiApi, inventoryApi, pipeConfigApi } from '@/services/api'
 import { siloFillsApi, pipePurchasesApi } from '@/services/businessApi'
 import { PROD_STAGES, MATERIAL_STAGES, BED_TYPES, PriorStageInfo } from '@/types'
+import { stageVisible } from '@/config/stages'
 
 interface MaterialInput {
   pipeConfigMaterialId?: number
@@ -92,7 +93,7 @@ const STAGE_COLS: { key: string; label: string; field: string; accent: string }[
   { key: 'COATING_2',           label: 'Coating 2',    field: 'coating2',           accent: 'text-violet-600'  },
   { key: 'CURING_2',            label: 'Curing 2',     field: 'curing2',            accent: 'text-sky-600'     },
   { key: 'FINAL_TESTING',       label: 'Final Test',   field: 'finalTesting',       accent: 'text-green-600'   },
-]
+].filter(s => stageVisible(s.key))
 
 // ── Production Order Overview Table ──────────────────────────────────────────
 

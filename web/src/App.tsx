@@ -77,6 +77,7 @@ import CoatingReportPage from '@/pages/production/CoatingReportPage'
 import SpinningReportPage from '@/pages/production/SpinningReportPage'
 import Winding2ReportPage from '@/pages/production/Winding2ReportPage'
 import Coating2ReportPage from '@/pages/production/Coating2ReportPage'
+import { SHOW_STAGE_2 } from '@/config/stages'
 import ProductionEntryDetailPage from '@/pages/production/ProductionEntryDetailPage'
 import BusinessPage from '@/pages/business/BusinessPage'
 import CementBagsPage from '@/pages/business/CementBagsPage'
@@ -260,8 +261,8 @@ export default function App() {
           <Route path="/production/reports/fabrication" element={<ProtectedRoute><FabricationReportPage /></ProtectedRoute>} />
           <Route path="/production/reports/coating" element={<ProtectedRoute><CoatingReportPage /></ProtectedRoute>} />
           <Route path="/production/reports/spinning" element={<ProtectedRoute><SpinningReportPage /></ProtectedRoute>} />
-          <Route path="/production/reports/winding2" element={<ProtectedRoute><Winding2ReportPage /></ProtectedRoute>} />
-          <Route path="/production/reports/coating2" element={<ProtectedRoute><Coating2ReportPage /></ProtectedRoute>} />
+          {SHOW_STAGE_2 && <Route path="/production/reports/winding2" element={<ProtectedRoute><Winding2ReportPage /></ProtectedRoute>} />}
+          {SHOW_STAGE_2 && <Route path="/production/reports/coating2" element={<ProtectedRoute><Coating2ReportPage /></ProtectedRoute>} />}
           <Route path="/site" element={<ProtectedRoute><SitePage /></ProtectedRoute>} />
           <Route path="/site/main-contractor" element={<ProtectedRoute><MainContractorPage /></ProtectedRoute>} />
           <Route path="/site/sub-contractor" element={<ProtectedRoute><SubContractorPage /></ProtectedRoute>} />
