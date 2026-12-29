@@ -204,7 +204,10 @@ class _VoucherDetailSheetState extends State<_VoucherDetailSheet> {
                     ...lineItems.asMap().entries.map((entry) {
                       final i    = entry.key;
                       final item = entry.value as Map<String, dynamic>;
-                      final name  = (item['productName'] ?? item['itemName'] ?? item['description'] ?? 'Item ${i + 1}').toString();
+                      final prod  = item['product'] is Map ? (item['product'] as Map)['name'] : null;
+                      final name  = [item['productName'], item['itemName'], prod, item['description']]
+                          .map((v) => (v ?? '').toString().trim())
+                          .firstWhere((v) => v.isNotEmpty, orElse: () => 'Item ${i + 1}');
                       final qty   = (item['quantity'] ?? item['qty'] ?? '').toString();
                       final total = p.d(item['lineTotal'] ?? item['totalPrice'] ?? item['amount'] ?? 0);
                       final isLast = i == lineItems.length - 1;
