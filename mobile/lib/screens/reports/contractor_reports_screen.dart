@@ -313,7 +313,7 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
       child: Column(children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-            child: Text('${_dmy('${r['date']}')}  ·  ${_labels[r['contractor']] ?? r['contractor']}${(r['contractorName'] ?? '').toString().isEmpty ? '' : '  ·  ${r['contractorName']}'}',
+            child: Text('${_dmy('${r['date']}')}  ·  ${_labels[r['contractor']] ?? r['contractor']}${(_who.isNotEmpty || (r['contractorName'] ?? '').toString().isEmpty) ? '' : '  ·  ${r['contractorName']}'}',
                 style: const TextStyle(fontSize: 12, color: _color, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 8),
