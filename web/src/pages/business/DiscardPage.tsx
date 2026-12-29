@@ -391,7 +391,7 @@ export default function DiscardPage() {
   const { data: pipes = [], isLoading: loadingPipes } = useQuery({
     queryKey: ['pipe-configs-for-discard'],
     queryFn: async () => {
-      const res  = await pipeConfigApi.getAll({ size: 500 })
+      const res  = await pipeConfigApi.getAll({ active: true, size: 500 })
       const list = res.data.data?.content ?? res.data.data ?? []
       return (list as any[])
         .filter((p: any) => p.name)
