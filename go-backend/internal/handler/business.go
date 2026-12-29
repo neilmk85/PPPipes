@@ -1744,6 +1744,24 @@ func (h *BusinessHandler) canonicalPipeName(name string) string {
 	return name
 }
 
+// pdiAvailable returns how many pipes of the named pipe can still be inspected:
+// pipes that finished Final Testing (+ third-party purchased pipes) minus pipes
+// already inspected. excludeID is the PDI entry being edited (0 when creating).
+func (h *BusinessHandler) pdiAvailable(pipeName string, excludeID uint64) int {
+	var available int
+	h.db.Raw(`
+		SELECT COALESCE((SELECT SUM(e.pipes_completed) FROM production_entries e
+				JOIN pipe_configs pc ON pc.id = e.pipe_config_id
+				WHERE pc.name = ? AND e.stage_type = 'FINAL_TESTING'), 0)
+			+ COALESCE((SELECT SUM(quantity) FROM biz_third_party_pipe_purchases WHERE pipe_name = ?), 0)
+			- COALESCE((SELECT SUM(quantity) FROM biz_pdis WHERE pipe_name = ? AND id <> ?), 0)`,
+		pipeName, pipeName, pipeName, excludeID).Scan(&available)
+	if available < 0 {
+		available = 0
+	}
+	return available
+}
+
 func (h *BusinessHandler) CreatePDI(w http.ResponseWriter, r *http.Request) {
 	var row models.PDI
 	if err := json.NewDecoder(r.Body).Decode(&row); err != nil {
@@ -1751,6 +1769,11 @@ func (h *BusinessHandler) CreatePDI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row.PipeName = h.canonicalPipeName(row.PipeName)
+	if avail := h.pdiAvailable(row.PipeName, 0); row.Quantity > avail {
+		util.SendError(w, http.StatusBadRequest,
+			fmt.Sprintf("Only %d pipes of %s are waiting for PDI (finished Final Testing minus already inspected)", avail, row.PipeName))
+		return
+	}
 	if err := h.db.Create(&row).Error; err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to create PDI entry")
 		return
@@ -1775,6 +1798,11 @@ func (h *BusinessHandler) UpdatePDI(w http.ResponseWriter, r *http.Request) {
 	}
 	row.ID = id
 	row.PipeName = h.canonicalPipeName(row.PipeName)
+	if avail := h.pdiAvailable(row.PipeName, uint64(id)); row.Quantity > avail {
+		util.SendError(w, http.StatusBadRequest,
+			fmt.Sprintf("Only %d pipes of %s are waiting for PDI (finished Final Testing minus already inspected)", avail, row.PipeName))
+		return
+	}
 	if err := h.db.Save(&row).Error; err != nil {
 		util.SendError(w, http.StatusInternalServerError, "Failed to update entry")
 		return

@@ -670,13 +670,19 @@ export default function PDIPage() {
 
   const handleAdd = async (dataArr: PDIFormData[]) => {
     try {
-      const created = await Promise.all(
-        dataArr.map(data => { const { checks, ...rest } = data; return pdisApi.create({ ...rest, ...checks, quantity: Number(rest.quantity) || 0 }) })
-      )
-      setEntries(prev => [...created.reverse(), ...prev])
+      // one at a time, so each row is checked against what is still waiting for PDI
+      const created: any[] = []
+      try {
+        for (const data of dataArr) {
+          const { checks, ...rest } = data
+          created.push(await pdisApi.create({ ...rest, ...checks, quantity: Number(rest.quantity) || 0 }))
+        }
+      } finally {
+        if (created.length) setEntries(prev => [...[...created].reverse(), ...prev])
+      }
       setShowAdd(false)
       toast.success(created.length > 1 ? `${created.length} PDI entries added` : 'PDI entry added')
-    } catch { toast.error('Failed to add entry') }
+    } catch (err: any) { toast.error(err?.response?.data?.message || 'Failed to add entry') }
   }
   const handleEdit = async (dataArr: PDIFormData[]) => {
     try {
@@ -686,7 +692,7 @@ export default function PDIPage() {
       setEntries(prev => prev.map(e => e.id === editing!.id ? updated : e))
       setEditing(null)
       toast.success('Entry updated')
-    } catch { toast.error('Failed to update entry') }
+    } catch (err: any) { toast.error(err?.response?.data?.message || 'Failed to update entry') }
   }
   const handleDelete = async () => {
     try {
