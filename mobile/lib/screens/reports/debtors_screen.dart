@@ -16,8 +16,8 @@ class DebtorsScreen extends ConsumerStatefulWidget {
 }
 
 class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
-  static const _color = Color(0xFF4F46E5);
-  static const _colorDark = Color(0xFF3730A3);
+  static const _color = Color(0xFF1F2937);
+  static const _colorDark = Color(0xFF111827);
 
   List<dynamic> _items = [];
   bool _loading = true;
@@ -121,9 +121,6 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
                 ),
               ),
               child: Stack(children: [
-                Positioned(right: -24, top: -24,
-                  child: Container(width: 110, height: 110,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.06)))),
                 Align(
                   alignment: Alignment.bottomLeft,
                   child: Padding(
@@ -309,8 +306,8 @@ class CreditorScreen extends ConsumerStatefulWidget {
 }
 
 class _CreditorScreenState extends ConsumerState<CreditorScreen> {
-  static const _color = Color(0xFF4F46E5);
-  static const _colorDark = Color(0xFF3730A3);
+  static const _color = Color(0xFF1F2937);
+  static const _colorDark = Color(0xFF111827);
 
   List<dynamic> _items = [];
   bool _loading = true;
@@ -414,9 +411,6 @@ class _CreditorScreenState extends ConsumerState<CreditorScreen> {
                 ),
               ),
               child: Stack(children: [
-                Positioned(right: -24, top: -24,
-                  child: Container(width: 110, height: 110,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.06)))),
                 Align(
                   alignment: Alignment.bottomLeft,
                   child: Padding(
@@ -594,20 +588,115 @@ class _CreditorScreenState extends ConsumerState<CreditorScreen> {
 
 // ---- Shared Party Card with Aging ----
 
-Color _agingColor(int days) {
-  if (days <= 0)  return const Color(0xFF16A34A);  // current
-  if (days <= 30) return const Color(0xFF2563EB);  // 1-30
-  if (days <= 60) return const Color(0xFFD97706);  // 31-60
-  if (days <= 90) return const Color(0xFFEA580C);  // 61-90
-  return const Color(0xFFDC2626);                  // 90+
-}
-
 String _agingLabel(int days) {
   if (days <= 0)  return 'Current';
   if (days <= 30) return '1-30d';
   if (days <= 60) return '31-60d';
   if (days <= 90) return '61-90d';
   return '90+ d';
+}
+
+// ---- Sober party card (shared by Debtors and Creditors) ----
+
+const _ink    = Color(0xFF111827); // near-black text
+const _body   = Color(0xFF374151); // dark gray
+const _muted  = Color(0xFF6B7280); // mid gray
+const _line   = Color(0xFFE5E7EB); // light gray border
+
+class _PartyCard extends StatelessWidget {
+  final String name;
+  final String? phone;
+  final double outstanding;
+  final String amountLabel;
+  final double billed;
+  final String billedLabel;
+  final double paid;
+  final List<(String, double)> aging;
+  final List<Widget> rows;
+  final String rowsTitle;
+  final NumberFormat fmt;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  const _PartyCard({
+    required this.name,
+    required this.phone,
+    required this.outstanding,
+    required this.amountLabel,
+    required this.billed,
+    required this.billedLabel,
+    required this.paid,
+    required this.aging,
+    required this.rows,
+    required this.rowsTitle,
+    required this.fmt,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final agingText = aging.where((a) => a.$2 > 0).map((a) => '${a.$1} ${fmt.format(a.$2)}').join('   ·   ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: _line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        InkWell(
+          onTap: rows.isNotEmpty ? onToggle : null,
+          borderRadius: BorderRadius.circular(6),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: _ink)),
+                    if (phone != null && phone!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(phone!, style: const TextStyle(fontSize: 12, color: _muted)),
+                      ),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(fmt.format(outstanding),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: _ink)),
+                  Text(amountLabel, style: const TextStyle(fontSize: 11, color: _muted)),
+                ]),
+                if (rows.isNotEmpty)
+                  Icon(expanded ? Icons.expand_less : Icons.expand_more, color: _muted, size: 20),
+              ]),
+              if (billed > 0 || paid > 0) ...[
+                const SizedBox(height: 8),
+                Text('$billedLabel ${fmt.format(billed)}   ·   Paid ${fmt.format(paid)}',
+                    style: const TextStyle(fontSize: 12.5, color: _body)),
+              ],
+              if (agingText.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text('Aging: $agingText', style: const TextStyle(fontSize: 12, color: _muted)),
+              ],
+            ]),
+          ),
+        ),
+        if (expanded && rows.isNotEmpty) ...[
+          const Divider(height: 1, color: _line),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 12, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(rowsTitle, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: _muted)),
+              const SizedBox(height: 4),
+              ...rows,
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
 }
 
 class _DebtorCard extends StatelessWidget {
@@ -627,136 +716,27 @@ class _DebtorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = item['customerName'] ?? item['name'] ?? 'Unknown';
-    final phone = item['phone']?.toString();
-    final outstanding = p.d(item['outstanding'] ?? item['outstandingAmount']);
-    final totalInvoiced = p.d(item['totalInvoiced'] ?? item['totalBilled']);
-    final totalPaid = p.d(item['totalPaid']);
-    final current   = p.d(item['current']);
-    final d1_30     = p.d(item['days1_30']);
-    final d31_60    = p.d(item['days31_60']);
-    final d61_90    = p.d(item['days61_90']);
-    final d90plus   = p.d(item['days90plus']);
-    final invoices  = (item['invoices'] as List?) ?? [];
-
-    final hasAging = (current + d1_30 + d31_60 + d61_90 + d90plus) > 0;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 10, offset: const Offset(0, 2)),
-          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 4, offset: const Offset(0, 1)),
-        ],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Main row
-        InkWell(
-          onTap: invoices.isNotEmpty ? onToggle : null,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: color.withValues(alpha: 0.10),
-                  child: Text(
-                    name.isNotEmpty ? name[0].toUpperCase() : '?',
-                    style: TextStyle(color: color, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Color(0xFF1E293B))),
-                    if (phone != null && phone.isNotEmpty)
-                      Text(phone, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                  ]),
-                ),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(fmt.format(outstanding),
-                      style: TextStyle(fontWeight: FontWeight.bold, color: outstanding > 0 ? color : Colors.grey, fontSize: 14)),
-                  const Text('Receivable', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                ]),
-                if (invoices.isNotEmpty) ...[
-                  const SizedBox(width: 4),
-                  Icon(expanded ? Icons.expand_less : Icons.expand_more, color: Colors.grey.shade400, size: 20),
-                ],
-              ]),
-              // Summary row
-              if (totalInvoiced > 0 || totalPaid > 0) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(children: [
-                    _summaryCol('Invoiced', totalInvoiced, const Color(0xFF64748B)),
-                    _vDivider(),
-                    _summaryCol('Received', totalPaid, const Color(0xFF16A34A)),
-                    _vDivider(),
-                    _summaryCol('Due', outstanding, outstanding > 0 ? color : Colors.grey),
-                  ]),
-                ),
-              ],
-              // Aging buckets
-              if (hasAging) ...[
-                const SizedBox(height: 8),
-                Row(children: [
-                  if (current > 0)   _agingChip('Current', current),
-                  if (d1_30 > 0)     _agingChip('1-30d',   d1_30),
-                  if (d31_60 > 0)    _agingChip('31-60d',  d31_60),
-                  if (d61_90 > 0)    _agingChip('61-90d',  d61_90),
-                  if (d90plus > 0)   _agingChip('90+d',    d90plus),
-                ]),
-              ],
-            ]),
-          ),
-        ),
-        // Expanded invoices
-        if (expanded && invoices.isNotEmpty) ...[
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Invoices', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.3)),
-              const SizedBox(height: 6),
-              ...invoices.map((inv) => _InvoiceRow(inv: inv as Map<String, dynamic>, fmt: fmt)),
-            ]),
-          ),
-        ],
-      ]),
-    );
-  }
-
-  Widget _summaryCol(String label, double val, Color c) => Expanded(
-    child: Column(children: [
-      Text(fmt.format(val), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c), overflow: TextOverflow.ellipsis),
-      Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-    ]),
-  );
-
-  Widget _vDivider() => Container(width: 1, height: 24, color: const Color(0xFFE2E8F0), margin: const EdgeInsets.symmetric(horizontal: 6));
-
-  Widget _agingChip(String label, double amount) {
-    final days = label == 'Current' ? 0 : int.tryParse(label.split('-')[0].replaceAll('+d', '').replaceAll('d', '')) ?? 0;
-    final c = _agingColor(days);
-    return Container(
-      margin: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: c)),
-        Text(fmt.format(amount), style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: c)),
-      ]),
+    final invoices = (item['invoices'] as List?) ?? [];
+    return _PartyCard(
+      name: '${item['customerName'] ?? item['name'] ?? 'Unknown'}',
+      phone: item['phone']?.toString(),
+      outstanding: p.d(item['outstanding'] ?? item['outstandingAmount']),
+      amountLabel: 'Receivable',
+      billed: p.d(item['totalInvoiced'] ?? item['totalBilled']),
+      billedLabel: 'Invoiced',
+      paid: p.d(item['totalPaid']),
+      aging: [
+        ('Current', p.d(item['current'])),
+        ('1-30d', p.d(item['days1_30'])),
+        ('31-60d', p.d(item['days31_60'])),
+        ('61-90d', p.d(item['days61_90'])),
+        ('90+d', p.d(item['days90plus'])),
+      ],
+      rows: [for (final i in invoices) _InvoiceRow(inv: i as Map<String, dynamic>, fmt: fmt)],
+      rowsTitle: 'Invoices',
+      fmt: fmt,
+      expanded: expanded,
+      onToggle: onToggle,
     );
   }
 }
@@ -778,130 +758,27 @@ class _CreditorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = item['vendorName'] ?? item['supplierName'] ?? item['name'] ?? 'Unknown';
-    final phone = item['phone']?.toString();
-    final outstanding = p.d(item['outstanding'] ?? item['outstandingAmount']);
-    final totalBilled  = p.d(item['totalBilled']);
-    final totalPaid    = p.d(item['totalPaid']);
-    final current      = p.d(item['current']);
-    final d1_30        = p.d(item['days1_30']);
-    final d31_60       = p.d(item['days31_60']);
-    final d61_90       = p.d(item['days61_90']);
-    final d90plus      = p.d(item['days90plus']);
-    final bills        = (item['bills'] as List?) ?? [];
-
-    final hasAging = (current + d1_30 + d31_60 + d61_90 + d90plus) > 0;
-    const creditorColor = Color(0xFF7C3AED);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 10, offset: const Offset(0, 2)),
-          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 4, offset: const Offset(0, 1)),
-        ],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        InkWell(
-          onTap: bills.isNotEmpty ? onToggle : null,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: creditorColor.withValues(alpha: 0.10),
-                  child: Text(
-                    name.isNotEmpty ? name[0].toUpperCase() : '?',
-                    style: const TextStyle(color: creditorColor, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Color(0xFF1E293B))),
-                    if (phone != null && phone.isNotEmpty)
-                      Text(phone, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                  ]),
-                ),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(fmt.format(outstanding),
-                      style: TextStyle(fontWeight: FontWeight.bold, color: outstanding > 0 ? creditorColor : Colors.grey, fontSize: 14)),
-                  const Text('Payable', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                ]),
-                if (bills.isNotEmpty) ...[
-                  const SizedBox(width: 4),
-                  Icon(expanded ? Icons.expand_less : Icons.expand_more, color: Colors.grey.shade400, size: 20),
-                ],
-              ]),
-              if (totalBilled > 0 || totalPaid > 0) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(8)),
-                  child: Row(children: [
-                    _summaryCol('Billed', totalBilled, const Color(0xFF64748B)),
-                    _vDivider(),
-                    _summaryCol('Paid', totalPaid, const Color(0xFF16A34A)),
-                    _vDivider(),
-                    _summaryCol('Due', outstanding, outstanding > 0 ? creditorColor : Colors.grey),
-                  ]),
-                ),
-              ],
-              if (hasAging) ...[
-                const SizedBox(height: 8),
-                Row(children: [
-                  if (current > 0)   _agingChip('Current', current),
-                  if (d1_30 > 0)     _agingChip('1-30d',   d1_30),
-                  if (d31_60 > 0)    _agingChip('31-60d',  d31_60),
-                  if (d61_90 > 0)    _agingChip('61-90d',  d61_90),
-                  if (d90plus > 0)   _agingChip('90+d',    d90plus),
-                ]),
-              ],
-            ]),
-          ),
-        ),
-        if (expanded && bills.isNotEmpty) ...[
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Bills', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.3)),
-              const SizedBox(height: 6),
-              ...bills.map((bill) => _BillRow(bill: bill as Map<String, dynamic>, fmt: fmt)),
-            ]),
-          ),
-        ],
-      ]),
-    );
-  }
-
-  Widget _summaryCol(String label, double val, Color c) => Expanded(
-    child: Column(children: [
-      Text(fmt.format(val), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c), overflow: TextOverflow.ellipsis),
-      Text(label, style: const TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-    ]),
-  );
-
-  Widget _vDivider() => Container(width: 1, height: 24, color: const Color(0xFFE2E8F0), margin: const EdgeInsets.symmetric(horizontal: 6));
-
-  Widget _agingChip(String label, double amount) {
-    final days = label == 'Current' ? 0 : int.tryParse(label.split('-')[0].replaceAll('+d', '').replaceAll('d', '')) ?? 0;
-    final c = _agingColor(days);
-    return Container(
-      margin: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: c)),
-        Text(fmt.format(amount), style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: c)),
-      ]),
+    final bills = (item['bills'] as List?) ?? [];
+    return _PartyCard(
+      name: '${item['vendorName'] ?? item['supplierName'] ?? item['name'] ?? 'Unknown'}',
+      phone: item['phone']?.toString(),
+      outstanding: p.d(item['outstanding'] ?? item['outstandingAmount']),
+      amountLabel: 'Payable',
+      billed: p.d(item['totalBilled']),
+      billedLabel: 'Billed',
+      paid: p.d(item['totalPaid']),
+      aging: [
+        ('Current', p.d(item['current'])),
+        ('1-30d', p.d(item['days1_30'])),
+        ('31-60d', p.d(item['days31_60'])),
+        ('61-90d', p.d(item['days61_90'])),
+        ('90+d', p.d(item['days90plus'])),
+      ],
+      rows: [for (final b in bills) _BillRow(bill: b as Map<String, dynamic>, fmt: fmt)],
+      rowsTitle: 'Bills',
+      fmt: fmt,
+      expanded: expanded,
+      onToggle: onToggle,
     );
   }
 }
@@ -921,38 +798,20 @@ class _InvoiceRow extends StatelessWidget {
     final days = (inv['daysOverdue'] as num?)?.toInt() ?? 0;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: _line))),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Text(no, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(
-                color: _agingColor(days).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(_agingLabel(days),
-                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _agingColor(days))),
-            ),
-          ]),
+          Text(no, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _ink)),
           const SizedBox(height: 2),
-          Text('$date${due.isNotEmpty ? ' · Due $due' : ''}',
-              style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+          Text('$date${due.isNotEmpty ? ' · Due $due' : ''}${days > 0 ? ' · ${_agingLabel(days)}' : ''}',
+              style: const TextStyle(fontSize: 11.5, color: _muted)),
         ])),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(fmt.format(outstanding),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: outstanding > 0 ? const Color(0xFF4F46E5) : Colors.grey)),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _ink)),
           if (total > outstanding)
-            Text('of ${fmt.format(total)}',
-                style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+            Text('of ${fmt.format(total)}', style: const TextStyle(fontSize: 11, color: _muted)),
         ]),
       ]),
     );
@@ -984,38 +843,20 @@ class _BillRow extends StatelessWidget {
     final days = (bill['daysOverdue'] as num?)?.toInt() ?? 0;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: _line))),
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Text(no, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(
-                color: _agingColor(days).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(_agingLabel(days),
-                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _agingColor(days))),
-            ),
-          ]),
+          Text(no, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _ink)),
           const SizedBox(height: 2),
-          Text('$date${due.isNotEmpty ? ' · Due $due' : ''}',
-              style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+          Text('$date${due.isNotEmpty ? ' · Due $due' : ''}${days > 0 ? ' · ${_agingLabel(days)}' : ''}',
+              style: const TextStyle(fontSize: 11.5, color: _muted)),
         ])),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(fmt.format(outstanding),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: outstanding > 0 ? const Color(0xFF7C3AED) : Colors.grey)),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _ink)),
           if (total > outstanding)
-            Text('of ${fmt.format(total)}',
-                style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+            Text('of ${fmt.format(total)}', style: const TextStyle(fontSize: 11, color: _muted)),
         ]),
       ]),
     );
