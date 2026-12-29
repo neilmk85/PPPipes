@@ -594,6 +594,7 @@ type ContractorDatewiseRow struct {
 	KgPerPipe  decimal.Decimal `gorm:"column:kg_per_pipe" json:"kgPerPipe"`
 	Rate       decimal.Decimal `gorm:"column:rate"        json:"rate"`
 	Amount     decimal.Decimal `gorm:"column:amount"      json:"amount"`
+	Name       string          `gorm:"column:contractor_name" json:"contractorName"`
 }
 
 func (s *ProductionReportService) GetContractorDatewise(fromDate, toDate string) ([]ContractorDatewiseRow, error) {
@@ -615,7 +616,8 @@ func (s *ProductionReportService) GetContractorDatewise(fromDate, toDate string)
 			COALESCE(MAX(fk.kg_per_pipe),0) AS kg_per_pipe,
 			COALESCE(MAX(CAST(NULLIF(rc.fabrication_rate_kg,'') AS DECIMAL(12,4))),0) AS rate,
 			SUM(pe.pipes_completed) * COALESCE(MAX(fk.kg_per_pipe),0)
-				* COALESCE(MAX(CAST(NULLIF(rc.fabrication_rate_kg,'') AS DECIMAL(12,4))),0) AS amount
+				* COALESCE(MAX(CAST(NULLIF(rc.fabrication_rate_kg,'') AS DECIMAL(12,4))),0) AS amount,
+			COALESCE((SELECT c.name FROM contractor_process_assignments a JOIN contractors c ON c.id = a.contractor_id WHERE a.process_type = 'FABRICATION' AND DATE(a.commenced_at) <= pe.entry_date ORDER BY a.commenced_at DESC LIMIT 1), '') AS contractor_name
 		FROM production_entries pe
 		JOIN pipe_configs pc ON pc.id = pe.pipe_config_id
 		LEFT JOIN (SELECT pipe_config_id, SUM(quantity_per_pipe) AS kg_per_pipe
@@ -630,7 +632,8 @@ func (s *ProductionReportService) GetContractorDatewise(fromDate, toDate string)
 			pc.name AS pipe_config, pc.diameter_mm, COALESCE(pe.bed_type,'') AS bed_type,
 			SUM(pe.pipes_completed) AS pipes, 0 AS kg_per_pipe,
 			COALESCE(MAX(sbr.rate_per_pipe),0) AS rate,
-			SUM(pe.pipes_completed) * COALESCE(MAX(sbr.rate_per_pipe),0) AS amount
+			SUM(pe.pipes_completed) * COALESCE(MAX(sbr.rate_per_pipe),0) AS amount,
+			COALESCE((SELECT c.name FROM contractor_process_assignments a JOIN contractors c ON c.id = a.contractor_id WHERE a.process_type = CONCAT('SPINNING_', pe.bed_type) AND DATE(a.commenced_at) <= pe.entry_date ORDER BY a.commenced_at DESC LIMIT 1), '') AS contractor_name
 		FROM production_entries pe
 		JOIN pipe_configs pc ON pc.id = pe.pipe_config_id
 		LEFT JOIN spinning_bed_rates sbr ON sbr.bed_size = pe.bed_type AND sbr.diameter_mm = pc.diameter_mm
@@ -642,7 +645,8 @@ func (s *ProductionReportService) GetContractorDatewise(fromDate, toDate string)
 			pc.name AS pipe_config, pc.diameter_mm, '' AS bed_type,
 			SUM(pe.pipes_completed) AS pipes, 0 AS kg_per_pipe,
 			COALESCE(MAX(ccr.rate_per_pipe),0) AS rate,
-			SUM(pe.pipes_completed) * COALESCE(MAX(ccr.rate_per_pipe),0) AS amount
+			SUM(pe.pipes_completed) * COALESCE(MAX(ccr.rate_per_pipe),0) AS amount,
+			COALESCE((SELECT c.name FROM contractor_process_assignments a JOIN contractors c ON c.id = a.contractor_id WHERE a.process_type = 'COATING' AND DATE(a.commenced_at) <= pe.entry_date ORDER BY a.commenced_at DESC LIMIT 1), '') AS contractor_name
 		FROM production_entries pe
 		JOIN pipe_configs pc ON pc.id = pe.pipe_config_id
 		LEFT JOIN coating_contractor_rates ccr ON ccr.diameter_mm = pc.diameter_mm
