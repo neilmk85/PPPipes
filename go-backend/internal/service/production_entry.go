@@ -195,6 +195,33 @@ func (s *ProductionEntryService) GetPriorStageCompleted(productionOrderID int, s
 	}, nil
 }
 
+// GetPriorStageInfoForEntryScreen is what the entry screens (mobile) read to show
+// "Left" for an order. Those screens compute Left = pipesCompleted - (pipes this
+// order already took at this stage). To make Left equal the pipes that are really
+// waiting in the prior stage (for this pipe type, from any source), pipesCompleted
+// is returned as: real available + pipes this order already took at this stage.
+func (s *ProductionEntryService) GetPriorStageInfoForEntryScreen(productionOrderID int, stage models.ProdStageType) (*PriorStageInfo, error) {
+	info, err := s.GetPriorStageCompleted(productionOrderID, stage)
+	if err != nil || info == nil {
+		return info, err
+	}
+	var order models.ProductionOrder
+	if err := s.db.Select("id", "pipe_config_id").First(&order, productionOrderID).Error; err != nil || order.PipeConfigID == nil {
+		return info, nil // pipe type not assigned yet: keep per-order figure
+	}
+	available, _, err := s.GetStageWipForConfig(*order.PipeConfigID, stage)
+	if err != nil {
+		return nil, err
+	}
+	var takenByOrder int
+	s.db.Model(&models.ProductionEntry{}).
+		Where("stage_type = ? AND production_order_id = ?", string(stage), productionOrderID).
+		Select("COALESCE(SUM(pipes_processed), 0)").
+		Scan(&takenByOrder)
+	info.PipesCompleted = available + takenByOrder
+	return info, nil
+}
+
 // GetStageWipForConfig returns how many pipes of the given config are currently
 // available at the prior stage (i.e. can be moved into `stage` right now).
 // Formula: SUM(pipes_completed at prior stage) − SUM(pipes_processed at this stage)

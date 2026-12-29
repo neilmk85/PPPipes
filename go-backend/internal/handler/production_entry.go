@@ -97,7 +97,7 @@ func (h *ProductionEntryHandler) GetPriorStageCompleted(w http.ResponseWriter, r
 		util.SendError(w, http.StatusBadRequest, "orderId must be an integer")
 		return
 	}
-	info, err := h.service.GetPriorStageCompleted(orderId, models.ProdStageType(stageStr))
+	info, err := h.service.GetPriorStageInfoForEntryScreen(orderId, models.ProdStageType(stageStr))
 	if err != nil {
 		handleError(w, err)
 		return
