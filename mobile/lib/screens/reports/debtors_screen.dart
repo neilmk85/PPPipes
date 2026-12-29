@@ -16,8 +16,8 @@ class DebtorsScreen extends ConsumerStatefulWidget {
 }
 
 class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
-  static const _color = Color(0xFF1F2937);
-  static const _colorDark = Color(0xFF111827);
+  static const _color = Color(0xFF7C3AED); // web violet-600
+  static const _colorDark = Color(0xFF2563EB); // web blue-600
 
   List<dynamic> _items = [];
   bool _loading = true;
@@ -306,8 +306,8 @@ class CreditorScreen extends ConsumerStatefulWidget {
 }
 
 class _CreditorScreenState extends ConsumerState<CreditorScreen> {
-  static const _color = Color(0xFF1F2937);
-  static const _colorDark = Color(0xFF111827);
+  static const _color = Color(0xFF7C3AED); // web violet-600
+  static const _colorDark = Color(0xFF2563EB); // web blue-600
 
   List<dynamic> _items = [];
   bool _loading = true;
