@@ -156,10 +156,18 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
         title: const Text('Contractor Reports',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(52),
+          preferredSize: const Size.fromHeight(122),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: Row(children: [
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                for (final c in ['FABRICATION', 'SPINNING', 'COATING', 'ALL']) ...[
+                  Expanded(child: _summary(c)),
+                  if (c != 'ALL') const SizedBox(width: 6),
+                ],
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
               Expanded(child: _dropdown<String>(
                 value: _tab,
                 items: const {
@@ -176,6 +184,7 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
                 items: {'': 'All contractors', for (final n in _names) n: n},
                 onChanged: (v) => setState(() => _who = v),
               )),
+              ]),
             ]),
           ),
         ),
@@ -212,13 +221,6 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                     children: [
-                      Row(children: [
-                        for (final c in ['FABRICATION', 'SPINNING', 'COATING']) ...[
-                          Expanded(child: _summary(c)),
-                          if (c != 'COATING') const SizedBox(width: 8),
-                        ],
-                      ]),
-                      const SizedBox(height: 12),
                       const SizedBox(height: 8),
                       if (rows.isEmpty)
                         const Padding(
@@ -271,25 +273,29 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
   }
 
   Widget _summary(String c) {
-    final l = _all.where((r) => r['contractor'] == c).toList();
+    final l = c == 'ALL' ? _all : _all.where((r) => r['contractor'] == c).toList();
+    final sel = _tab == c;
     return GestureDetector(
       onTap: () => setState(() { _tab = c; _who = ''; }),
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _tab == c ? _color : Colors.grey.shade300, width: _tab == c ? 1.6 : 1),
+          color: Colors.white.withValues(alpha: sel ? 0.30 : 0.14),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.white.withValues(alpha: sel ? 0.65 : 0.28)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_labels[c]!, style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
+          Text(c == 'ALL' ? 'ALL' : _labels[c]!.toUpperCase(),
+              maxLines: 1,
+              style: const TextStyle(fontSize: 8.5, color: Colors.white70, fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+          const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text('₹${_money.format(_amount(l))}',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            alignment: Alignment.centerLeft,
+            child: Text('₹${NumberFormat.decimalPattern('en_IN').format(_amount(l).round())}',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white)),
           ),
-          Text('${_pipes(l)} pipes', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          Text('${_pipes(l)} pipes', style: const TextStyle(fontSize: 9, color: Colors.white70)),
         ]),
       ),
     );
