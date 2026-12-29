@@ -333,16 +333,44 @@ func (s *ProductionEntryService) Create(req CreateProductionEntryRequest, userID
 			return nil, &util.BusinessException{StatusCode: 400, Message: "pipe config (pressure class) must be assigned at SPINNING before proceeding to this stage"}
 		}
 
-		// Prior-stage constraint (per-PO)
-		priorInfo, err := s.GetPriorStageCompleted(req.ProductionOrderID, stage)
-		if err != nil {
-			return nil, err
-		}
-		if priorInfo != nil && req.PipesProcessed > priorInfo.PipesCompleted {
-			return nil, &util.BusinessException{
-				StatusCode: 400,
-				Message: fmt.Sprintf("pipesProcessed (%d) exceeds prior stage (%s) completed (%d)",
-					req.PipesProcessed, priorInfo.StageType, priorInfo.PipesCompleted),
+		// Prior-stage constraint: an entry can never be larger than the pipes
+		// currently waiting in the prior stage (finished there minus already taken here).
+		if order.PipeConfigID != nil {
+			// Pipe type known: count by pipe type, wherever the pipes came from.
+			available, priorStage, err := s.GetStageWipForConfig(*order.PipeConfigID, stage)
+			if err != nil {
+				return nil, err
+			}
+			if priorStage != "" && req.PipesProcessed > available {
+				return nil, &util.BusinessException{
+					StatusCode: 400,
+					Message: fmt.Sprintf("pipesProcessed (%d) exceeds available at %s (%d)",
+						req.PipesProcessed, priorStage, available),
+				}
+			}
+		} else {
+			// Pipe type not assigned yet (before SPINNING): count within this order.
+			priorInfo, err := s.GetPriorStageCompleted(req.ProductionOrderID, stage)
+			if err != nil {
+				return nil, err
+			}
+			if priorInfo != nil {
+				var alreadyTaken int
+				s.db.Model(&models.ProductionEntry{}).
+					Where("stage_type = ? AND production_order_id = ?", string(stage), req.ProductionOrderID).
+					Select("COALESCE(SUM(pipes_processed), 0)").
+					Scan(&alreadyTaken)
+				available := priorInfo.PipesCompleted - alreadyTaken
+				if available < 0 {
+					available = 0
+				}
+				if req.PipesProcessed > available {
+					return nil, &util.BusinessException{
+						StatusCode: 400,
+						Message: fmt.Sprintf("pipesProcessed (%d) exceeds available at %s (%d)",
+							req.PipesProcessed, priorInfo.StageType, available),
+					}
+				}
 			}
 		}
 		entryPipeConfigID = order.PipeConfigID
