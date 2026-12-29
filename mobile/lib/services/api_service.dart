@@ -984,6 +984,18 @@ class ApiService {
     await _dio.delete('/business/discards/$id');
   }
 
+  Future<List<dynamic>> getStockStatement(String from, String to) async {
+    final res = await _dio.get('/reports/stock-statement', queryParameters: {'fromDate': from, 'toDate': to});
+    final d = res.data['data'];
+    return d is List ? d : [];
+  }
+
+  Future<List<dynamic>> getPurchaseBySupplier(int outletId, String from, String to) async {
+    final res = await _dio.get('/reports/purchase-by-supplier', queryParameters: {'outletId': outletId, 'from': from, 'to': to});
+    final d = res.data['data'];
+    return d is List ? d : [];
+  }
+
   Future<Map<String, dynamic>> getGstr1(String from, String to, int outletId) async {
     final res = await _dio.get('/gst/gstr1', queryParameters: {'from': from, 'to': to, 'outletId': outletId});
     return Map<String, dynamic>.from(res.data['data'] as Map);

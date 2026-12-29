@@ -14,6 +14,7 @@ import 'daybook_screen.dart';
 import 'debtors_screen.dart';
 import 'gst_screen.dart';
 import 'contractor_reports_screen.dart';
+import 'more_reports_screens.dart';
 import 'ledger_screen.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -535,9 +536,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_summary != null)
-                      _SummaryCards(summary: _summary!),
-                    const SizedBox(height: 24),
                     if (_dailyTrend.isNotEmpty) ...[
                       const Text('Daily Sales Trend',
                           style: TextStyle(
@@ -632,6 +630,24 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                 MaterialPageRoute(
                                     builder: (_) => const ContractorReportsScreen())),
                           ),
+                        if (sysPerm.isEmpty || sysPerm.contains('VIEW_INVENTORY_REPORT'))
+                          _MoreReportsTile(
+                            icon: Icons.inventory_2_outlined,
+                            color: const Color(0xFF6D28D9),
+                            title: 'Stock Statement',
+                            subtitle: 'Opening, inward, outward & closing stock',
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => const StockStatementScreen())),
+                          ),
+                        if (sysPerm.isEmpty || sysPerm.contains('VIEW_PURCHASE_REPORT'))
+                          _MoreReportsTile(
+                            icon: Icons.shopping_bag_outlined,
+                            color: const Color(0xFF0F766E),
+                            title: 'Purchases by Supplier',
+                            subtitle: 'Orders, value & outstanding per supplier',
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => const PurchaseBySupplierScreen())),
+                          ),
                         _MoreReportsTile(
                           icon: Icons.receipt_outlined,
                           color: const Color(0xFF1565C0),
@@ -654,62 +670,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       bottomNavigationBar: _buildFloatingNav(),
     );
   }
-}
-
-class _SummaryCards extends StatelessWidget {
-  static const _color = Color(0xFF4F46E5);
-  final Map<String, dynamic> summary;
-  const _SummaryCards({required this.summary});
-
-  @override
-  Widget build(BuildContext context) {
-    final cards = [
-      ('Total Sales', '₹${_n(summary['totalSales'])}', Icons.attach_money),
-      ('Orders', '${sp.i(summary['totalOrders'])}', Icons.receipt_long),
-      ('Avg Order', '₹${_n(summary['avgOrderValue'])}', Icons.trending_up),
-      ('Items Sold', '${sp.i(summary['totalItemsSold'])}', Icons.inventory),
-    ];
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.55,
-      children: cards.map((c) {
-        return Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: _color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _color.withValues(alpha: 0.2)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(c.$3, color: _color, size: 20),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(c.$2,
-                    style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: _color)),
-              ),
-              Text(c.$1,
-                  style: const TextStyle(
-                      color: Colors.grey, fontSize: 12)),
-            ],
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  static String _n(dynamic v) => sp.d(v).toStringAsFixed(0);
 }
 
 class _DailyTrendChart extends StatelessWidget {
