@@ -247,7 +247,7 @@ export default function StageWiseInventoryPage() {
       </div>
 
       {/* ── Table ── */}
-      <div className="overflow-x-auto rounded-2xl border border-gray-100 shadow-sm bg-white">
+      <div className="overflow-auto max-h-[calc(100vh-1.5rem)] rounded-2xl border border-gray-100 shadow-sm bg-white">
         {isLoading ? (
           <div className="flex items-center justify-center py-24 text-gray-400">
             <Loader2 size={24} className="animate-spin mr-2" /> Loading production data…
@@ -259,20 +259,20 @@ export default function StageWiseInventoryPage() {
               <tr>
                 <th
                   rowSpan={2}
-                  className="sticky left-0 z-20 bg-gradient-to-br from-violet-700 to-blue-700 text-white px-5 py-4 text-left font-bold whitespace-nowrap border-r border-white/20 min-w-[200px]"
+                  className="sticky left-0 top-0 z-30 bg-gradient-to-br from-violet-700 to-blue-700 text-white px-5 py-4 text-left font-bold whitespace-nowrap border-r border-white/20 min-w-[200px]"
                 >
                   <div className="text-xs font-semibold text-blue-200 uppercase tracking-wider mb-0.5">Pipe Type</div>
                   <div>Diameter · Pressure Class</div>
                 </th>
                 <th
                   colSpan={STAGES.length}
-                  className="bg-gradient-to-r from-violet-600 to-blue-600 text-white px-4 py-2 text-center font-semibold text-xs uppercase tracking-widest border-b border-white/10"
+                  className="sticky top-0 z-20 bg-gradient-to-r from-violet-600 to-blue-600 text-white px-4 py-2 text-center font-semibold text-xs uppercase tracking-widest border-b border-white/10"
                 >
                   Production Stages — Pipes Currently at Stage (WIP)
                 </th>
                 <th
                   rowSpan={2}
-                  className="bg-gray-800 text-white px-4 py-4 text-center font-bold whitespace-nowrap min-w-[80px]"
+                  className="sticky top-0 z-20 bg-gray-800 text-white px-4 py-4 text-center font-bold whitespace-nowrap min-w-[80px]"
                 >
                   Total
                 </th>
@@ -281,7 +281,7 @@ export default function StageWiseInventoryPage() {
                 {STAGES.map(s => (
                   <th
                     key={s.key}
-                    className="bg-gradient-to-b from-violet-600 to-violet-700 text-white px-3 py-2.5 text-center font-semibold whitespace-nowrap text-xs"
+                    className="sticky top-[33px] z-20 bg-gradient-to-b from-violet-600 to-violet-700 text-white px-3 py-2.5 text-center font-semibold whitespace-nowrap text-xs"
                   >
                     {s.label}
                   </th>
