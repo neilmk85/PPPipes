@@ -13,6 +13,7 @@ import '../../widgets/date_filter_dropdown.dart';
 import 'daybook_screen.dart';
 import 'debtors_screen.dart';
 import 'gst_screen.dart';
+import 'contractor_reports_screen.dart';
 import 'ledger_screen.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -574,6 +575,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       final canCreditors = perms == null || perms.reports.contains('creditors');
                       final canDaybook   = sysPerm.isEmpty || sysPerm.contains('VIEW_DAYBOOK_REPORT');
                       final canLedger    = sysPerm.isEmpty || sysPerm.contains('VIEW_LEDGER_REPORT');
+                      final canContractors = sysPerm.isEmpty || sysPerm.contains('VIEW_CONTRACTOR_COSTS');
                       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         if (canDebtors)
                           _MoreReportsTile(
@@ -618,6 +620,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                 context,
                                 MaterialPageRoute(
                                     builder: (_) => const LedgerScreen())),
+                          ),
+                        if (canContractors)
+                          _MoreReportsTile(
+                            icon: Icons.engineering_outlined,
+                            color: const Color(0xFF0E7490),
+                            title: 'Contractor Reports',
+                            subtitle: 'Fabrication, Spinning & Coating, date wise',
+                            onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const ContractorReportsScreen())),
                           ),
                         _MoreReportsTile(
                           icon: Icons.receipt_outlined,

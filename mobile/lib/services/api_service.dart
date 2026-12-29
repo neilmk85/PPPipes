@@ -1060,6 +1060,14 @@ class ApiService {
     return (res.data['data'] as List?) ?? [];
   }
 
+  Future<List<dynamic>> getContractorDatewise({String? from, String? to}) async {
+    final params = <String, dynamic>{};
+    if (from != null) params['fromDate'] = from;
+    if (to != null)   params['toDate']   = to;
+    final res = await _dio.get('/production/reports/contractor-datewise', queryParameters: params);
+    return (res.data['data'] as List?) ?? [];
+  }
+
   Future<List<dynamic>> getSpinningEntries({String? from, String? to}) async {
     final params = <String, dynamic>{};
     if (from != null) params['fromDate'] = from;

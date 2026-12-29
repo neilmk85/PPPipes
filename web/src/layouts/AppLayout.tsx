@@ -149,6 +149,7 @@ const navEntries: NavEntry[] = [
       { path: '/reports/maintenance',       icon: <Wrench size={14} />,         label: 'Maintenance Report',  permission: 'VIEW_REPORTS' },
       { path: '/reports/labour',            icon: <HardHat size={14} />,        label: 'Labour Report',       permission: 'VIEW_REPORTS' },
       { path: '/reports/vehicles',          icon: <Truck size={14} />,          label: 'Vehicles Report',     permission: 'VIEW_TRANSPORT_REPORT' },
+      { path: '/reports/contractors',       icon: <HardHat size={14} />,        label: 'Contractor Reports',  permission: 'VIEW_PRODUCTION_REPORTS' },
       { path: '/reports/scrap',             icon: <Trash2 size={14} />,         label: 'Scrap Report',        permission: 'VIEW_REPORTS' },
       { path: '/reports/payments',          icon: <CreditCard size={14} />,     label: 'Payments',            permission: 'VIEW_PAYMENT_REPORT' },
       { path: '/reports/debtors',           icon: <Users size={14} />,          label: 'Debtors',             permission: 'VIEW_DEBTORS_REPORT' },

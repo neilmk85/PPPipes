@@ -130,3 +130,14 @@ func (h *ProductionReportHandler) StageWiseInventory(w http.ResponseWriter, r *h
 	}
 	util.SendSuccess(w, "Stage-wise inventory", rows)
 }
+
+// GET /api/production/reports/contractor-datewise
+func (h *ProductionReportHandler) ContractorDatewise(w http.ResponseWriter, r *http.Request) {
+	from, to, _ := parseReportFilters(r)
+	rows, err := h.service.GetContractorDatewise(from, to)
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+	util.SendSuccess(w, "Contractor date-wise report retrieved", rows)
+}

@@ -925,6 +925,8 @@ export const productionReportApi = {
     api.get<ApiResponse<any>>('/production/reports/machine-utilization', { params }),
   contractorCosts: (params?: { fromDate?: string; toDate?: string; outletId?: number }) =>
     api.get<ApiResponse<any>>('/production/reports/contractor-costs', { params }),
+  contractorDatewise: (params?: { fromDate?: string; toDate?: string }) =>
+    api.get<ApiResponse<any>>('/production/reports/contractor-datewise', { params }),
   spinningCosts: (params?: { fromDate?: string; toDate?: string; outletId?: number }) =>
     api.get<ApiResponse<any>>('/production/reports/spinning-costs', { params }),
   spinningEntries: (params?: { fromDate?: string; toDate?: string; outletId?: number }) =>

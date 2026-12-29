@@ -2052,6 +2052,10 @@ func Setup(db *gorm.DB, cfg *config.Config, wsHub *websocket.Hub) http.Handler {
 		productionReportHandler.ContractorCosts,
 		middleware.Authenticate(db),
 	))
+	mux.HandleFunc("GET /api/production/reports/contractor-datewise", middleware.Chain(
+		productionReportHandler.ContractorDatewise,
+		middleware.Authenticate(db),
+	))
 	mux.HandleFunc("GET /api/production/reports/spinning-costs", middleware.Chain(
 		productionReportHandler.SpinningCosts,
 		middleware.Authenticate(db),

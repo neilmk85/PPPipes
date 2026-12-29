@@ -579,3 +579,79 @@ func (s *ProductionReportService) GetStageWiseInventory(fromDate, toDate string,
 	return rows, nil
 }
 
+
+// ── Contractor report, date-wise ──────────────────────────────────────────────
+// One row per entry date, contractor and pipe type: fabrication (kg x rate),
+// spinning (bed rate per pipe) and coating (rate per pipe by diameter).
+
+type ContractorDatewiseRow struct {
+	Date       string          `gorm:"column:entry_date"  json:"date"`
+	Contractor string          `gorm:"column:contractor"  json:"contractor"`
+	PipeConfig string          `gorm:"column:pipe_config" json:"pipeConfig"`
+	DiameterMM int             `gorm:"column:diameter_mm" json:"diameterMm"`
+	BedType    string          `gorm:"column:bed_type"    json:"bedType"`
+	Pipes      int             `gorm:"column:pipes"       json:"pipes"`
+	KgPerPipe  decimal.Decimal `gorm:"column:kg_per_pipe" json:"kgPerPipe"`
+	Rate       decimal.Decimal `gorm:"column:rate"        json:"rate"`
+	Amount     decimal.Decimal `gorm:"column:amount"      json:"amount"`
+}
+
+func (s *ProductionReportService) GetContractorDatewise(fromDate, toDate string) ([]ContractorDatewiseRow, error) {
+	dateSQL := ""
+	var dArgs []interface{}
+	if fromDate != "" {
+		dateSQL += " AND DATE(pe.entry_date) >= ?"
+		dArgs = append(dArgs, fromDate)
+	}
+	if toDate != "" {
+		dateSQL += " AND DATE(pe.entry_date) <= ?"
+		dArgs = append(dArgs, toDate)
+	}
+
+	fab := `
+		SELECT DATE_FORMAT(pe.entry_date,'%Y-%m-%d') AS entry_date, 'FABRICATION' AS contractor,
+			pc.name AS pipe_config, pc.diameter_mm, '' AS bed_type,
+			SUM(pe.pipes_completed) AS pipes,
+			COALESCE(MAX(fk.kg_per_pipe),0) AS kg_per_pipe,
+			COALESCE(MAX(CAST(NULLIF(rc.fabrication_rate_kg,'') AS DECIMAL(12,4))),0) AS rate,
+			SUM(pe.pipes_completed) * COALESCE(MAX(fk.kg_per_pipe),0)
+				* COALESCE(MAX(CAST(NULLIF(rc.fabrication_rate_kg,'') AS DECIMAL(12,4))),0) AS amount
+		FROM production_entries pe
+		JOIN pipe_configs pc ON pc.id = pe.pipe_config_id
+		LEFT JOIN (SELECT pipe_config_id, SUM(quantity_per_pipe) AS kg_per_pipe
+			FROM pipe_config_materials WHERE stage_type='FABRICATION' GROUP BY pipe_config_id) fk
+			ON fk.pipe_config_id = pe.pipe_config_id
+		LEFT JOIN biz_rate_config rc ON rc.id = 1
+		WHERE pe.stage_type='FABRICATION'` + dateSQL + `
+		GROUP BY pe.entry_date, pc.id, pc.name, pc.diameter_mm`
+
+	spin := `
+		SELECT DATE_FORMAT(pe.entry_date,'%Y-%m-%d') AS entry_date, 'SPINNING' AS contractor,
+			pc.name AS pipe_config, pc.diameter_mm, COALESCE(pe.bed_type,'') AS bed_type,
+			SUM(pe.pipes_completed) AS pipes, 0 AS kg_per_pipe,
+			COALESCE(MAX(sbr.rate_per_pipe),0) AS rate,
+			SUM(pe.pipes_completed) * COALESCE(MAX(sbr.rate_per_pipe),0) AS amount
+		FROM production_entries pe
+		JOIN pipe_configs pc ON pc.id = pe.pipe_config_id
+		LEFT JOIN spinning_bed_rates sbr ON sbr.bed_size = pe.bed_type AND sbr.diameter_mm = pc.diameter_mm
+		WHERE pe.stage_type='SPINNING'` + dateSQL + `
+		GROUP BY pe.entry_date, pc.id, pc.name, pc.diameter_mm, pe.bed_type`
+
+	coat := `
+		SELECT DATE_FORMAT(pe.entry_date,'%Y-%m-%d') AS entry_date, 'COATING' AS contractor,
+			pc.name AS pipe_config, pc.diameter_mm, '' AS bed_type,
+			SUM(pe.pipes_completed) AS pipes, 0 AS kg_per_pipe,
+			COALESCE(MAX(ccr.rate_per_pipe),0) AS rate,
+			SUM(pe.pipes_completed) * COALESCE(MAX(ccr.rate_per_pipe),0) AS amount
+		FROM production_entries pe
+		JOIN pipe_configs pc ON pc.id = pe.pipe_config_id
+		LEFT JOIN coating_contractor_rates ccr ON ccr.diameter_mm = pc.diameter_mm
+		WHERE pe.stage_type IN ('COATING','COATING_2')` + dateSQL + `
+		GROUP BY pe.entry_date, pc.id, pc.name, pc.diameter_mm`
+
+	q := "SELECT * FROM (" + fab + " UNION ALL " + spin + " UNION ALL " + coat + ") x WHERE pipes > 0 ORDER BY entry_date DESC, contractor, pipe_config"
+	args := append(append(append([]interface{}{}, dArgs...), dArgs...), dArgs...)
+	var rows []ContractorDatewiseRow
+	err := s.db.Raw(q, args...).Scan(&rows).Error
+	return rows, err
+}
