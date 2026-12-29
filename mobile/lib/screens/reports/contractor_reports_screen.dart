@@ -205,7 +205,7 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
           ),
           IconButton(
             tooltip: 'Export CSV',
-            icon: const Icon(Icons.ios_share, size: 20),
+            icon: const Icon(Icons.download_rounded, size: 24),
             onPressed: rows.isEmpty ? null : _export,
           ),
         ],
