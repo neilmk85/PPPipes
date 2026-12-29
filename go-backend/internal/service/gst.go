@@ -276,6 +276,17 @@ func (gs *GSTService) GSTR3B(outletId int, from, to time.Time) (GSTR3BResponse, 
 	itcSGST := decimal.Zero
 
 	for _, bill := range bills {
+		// Bills saved without a tax split: derive it from the total tax and supply type.
+		if bill.CGSTAmount.IsZero() && bill.SGSTAmount.IsZero() && bill.IGSTAmount.IsZero() && bill.TaxAmount.IsPositive() {
+			if string(bill.SupplyType) == "INTER_STATE" {
+				itcIGST = itcIGST.Add(bill.TaxAmount)
+			} else {
+				half := bill.TaxAmount.Div(decimal.NewFromInt(2)).Round(2)
+				itcCGST = itcCGST.Add(half)
+				itcSGST = itcSGST.Add(bill.TaxAmount.Sub(half))
+			}
+			continue
+		}
 		itcIGST = itcIGST.Add(bill.IGSTAmount)
 		itcCGST = itcCGST.Add(bill.CGSTAmount)
 		itcSGST = itcSGST.Add(bill.SGSTAmount)
