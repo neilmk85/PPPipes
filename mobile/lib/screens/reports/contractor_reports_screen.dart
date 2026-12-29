@@ -310,25 +310,29 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${_dmy('${r['date']}')}  ·  ${_labels[r['contractor']] ?? r['contractor']}${(r['contractorName'] ?? '').toString().isEmpty ? '' : '  ·  ${r['contractorName']}'}',
+      child: Column(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Text('${_dmy('${r['date']}')}  ·  ${_labels[r['contractor']] ?? r['contractor']}${(r['contractorName'] ?? '').toString().isEmpty ? '' : '  ·  ${r['contractorName']}'}',
                 style: const TextStyle(fontSize: 12, color: _color, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 3),
-            Text('${r['pipeConfig']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 2),
-            Text(_basis(r),
-                style: const TextStyle(fontSize: 11, color: Colors.black45)),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          ),
+          const SizedBox(width: 8),
           Text('₹${_money.format(_d(r['amount']))}',
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          const SizedBox(height: 4),
+        ]),
+        const SizedBox(height: 3),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text('${r['pipeConfig']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        ),
+        const SizedBox(height: 3),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(
+            child: Text(_basis(r), style: const TextStyle(fontSize: 11, color: Colors.black45)),
+          ),
+          const SizedBox(width: 8),
           Text('${_i(r['pipes'])} pipes',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: _color)),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: _color)),
         ]),
       ]),
     );
