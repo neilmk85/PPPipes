@@ -996,6 +996,20 @@ class ApiService {
     return d is List ? d : [];
   }
 
+  Future<List<dynamic>> getSalesByCustomer(int outletId, String from, String to) async {
+    final res = await _dio.get('/reports/sales-by-customer', queryParameters: {'outletId': outletId, 'from': from, 'to': to, 'page': 0, 'size': 500});
+    final d = res.data['data'];
+    if (d is List) return d;
+    if (d is Map && d['content'] is List) return d['content'] as List;
+    return [];
+  }
+
+  Future<List<dynamic>> getLabourReport(String from, String to) async {
+    final res = await _dio.get('/business/labour', queryParameters: {'from': from, 'to': to});
+    final d = res.data['data'];
+    return d is List ? d : [];
+  }
+
   Future<Map<String, dynamic>> getGstr1(String from, String to, int outletId) async {
     final res = await _dio.get('/gst/gstr1', queryParameters: {'from': from, 'to': to, 'outletId': outletId});
     return Map<String, dynamic>.from(res.data['data'] as Map);

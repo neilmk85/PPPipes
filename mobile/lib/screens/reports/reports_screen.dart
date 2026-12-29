@@ -648,6 +648,24 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                             onTap: () => Navigator.push(context,
                                 MaterialPageRoute(builder: (_) => const PurchaseBySupplierScreen())),
                           ),
+                        if (sysPerm.isEmpty || sysPerm.contains('VIEW_SALES_REPORT'))
+                          _MoreReportsTile(
+                            icon: Icons.trending_up,
+                            color: const Color(0xFFB45309),
+                            title: 'Sales by Customer',
+                            subtitle: 'Invoices, sales value & discounts per customer',
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => const SalesByCustomerScreen())),
+                          ),
+                        if (sysPerm.isEmpty || sysPerm.contains('VIEW_REPORTS'))
+                          _MoreReportsTile(
+                            icon: Icons.groups_outlined,
+                            color: const Color(0xFF475569),
+                            title: 'Labour Report',
+                            subtitle: 'Daily labour, overtime & cost by contractor',
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => const LabourReportScreen())),
+                          ),
                         _MoreReportsTile(
                           icon: Icons.receipt_outlined,
                           color: const Color(0xFF1565C0),
