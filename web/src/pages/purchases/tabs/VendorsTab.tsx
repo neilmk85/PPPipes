@@ -147,7 +147,7 @@ export default function VendorsTab() {
 
   const { data: vendors = [], isLoading } = useQuery({
     queryKey: ['vendors'],
-    queryFn: () => api.get('/vendors').then(r => r.data.data?.content ?? r.data.data ?? []),
+    queryFn: () => vendorApi.getAll().then(r => r.data.data?.content ?? r.data.data ?? []),
   })
 
   const deleteMut = useMutation({

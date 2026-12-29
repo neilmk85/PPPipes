@@ -384,7 +384,7 @@ export const siteReportsApi = {
 // Vendors
 export const vendorApi = {
   getAll: (params?: { page?: number; size?: number; search?: string; active?: boolean; vendorType?: string }) =>
-    api.get<ApiResponse<any>>('/vendors', { params }),
+    api.get<ApiResponse<any>>('/vendors', { params: { size: 2000, ...params } }),
   getById: (id: number) => api.get<ApiResponse<any>>(`/vendors/${id}`),
   create: (data: any) => api.post<ApiResponse<any>>('/vendors', data),
   update: (id: number, data: any) => api.put<ApiResponse<any>>(`/vendors/${id}`, data),
