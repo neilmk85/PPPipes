@@ -46,6 +46,8 @@ interface DateRangePickerProps {
   variant?: 'dark' | 'light'
 }
 
+const dmy = (iso: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10).split('-').reverse().join('/') : iso)
+
 export function DateRangePicker({ fromDate, toDate, onChange, variant = 'dark' }: DateRangePickerProps) {
   const [open, setOpen]             = useState(false)
   const [preset, setPreset]         = useState<PresetKey | ''>('')
@@ -86,7 +88,7 @@ export function DateRangePicker({ fromDate, toDate, onChange, variant = 'dark' }
   const hasDate = fromDate || toDate
   const activeLabel = preset
     ? PRESETS.find(p => p.key === preset)?.label
-    : hasDate ? `${fromDate || '…'} → ${toDate || '…'}` : null
+    : hasDate ? `${dmy(fromDate) || '…'} → ${dmy(toDate) || '…'}` : null
 
   return (
     <div className="relative">
@@ -128,7 +130,7 @@ export function DateRangePicker({ fromDate, toDate, onChange, variant = 'dark' }
               >
                 {p.label}
                 {preset === p.key && (
-                  <span className="float-right text-xs text-violet-400 tabular-nums">{fromDate} → {toDate}</span>
+                  <span className="float-right text-xs text-violet-400 tabular-nums">{dmy(fromDate)} → {dmy(toDate)}</span>
                 )}
               </button>
             ))}
