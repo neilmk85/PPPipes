@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import '../../widgets/date_filter_dropdown.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -379,6 +383,37 @@ class _DaybookScreenState extends ConsumerState<DaybookScreen> {
 
   void _dismiss() { _overlayEntry?.remove(); _overlayEntry = null; }
 
+  Future<void> _exportCsv() async {
+    final list = _filtered;
+    if (list.isEmpty) return;
+    String q(Object? v) => '"${v.toString().replaceAll('"', '""')}"';
+    String dmy(String d) {
+      final x = d.length >= 10 ? d.substring(0, 10).split('-') : <String>[];
+      return x.length == 3 ? '${x[2]}/${x[1]}/${x[0]}' : d;
+    }
+    final b = StringBuffer('\uFEFF');
+    b.writeln(['Date', 'Voucher Type', 'Voucher No', 'Party', 'Narration', 'Debit (Rs)', 'Credit (Rs)'].map(q).join(','));
+    for (final e in list) {
+      b.writeln([
+        dmy((e['date'] ?? '').toString()), e['voucherType'] ?? '', e['voucherNo'] ?? '',
+        e['party'] ?? '', e['narration'] ?? '',
+        p.d(e['debit']).toStringAsFixed(2), p.d(e['credit']).toStringAsFixed(2),
+      ].map(q).join(','));
+    }
+    b.writeln(['', '', '', '', 'TOTAL', _totalDebit.toStringAsFixed(2), _totalCredit.toStringAsFixed(2)].map(q).join(','));
+    try {
+      final dir = await getTemporaryDirectory();
+      final name = 'DayBook_${_dateFmt.format(_range.start)}_to_${_dateFmt.format(_range.end)}.csv';
+      final file = File('${dir.path}/$name');
+      await file.writeAsString(b.toString());
+      await Share.shareXFiles([XFile(file.path, mimeType: 'text/csv')], subject: name);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e')));
+      }
+    }
+  }
+
   Set<String> get _allTypes {
     final types = <String>{};
     for (final e in _entries) {
@@ -691,6 +726,7 @@ class _DaybookScreenState extends ConsumerState<DaybookScreen> {
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: Colors.white)),
           actions: [
             CompositedTransformTarget(link: _layerLink, child: IconButton(icon: const Icon(Icons.date_range, color: Colors.white), onPressed: _pickRange)),
+            IconButton(tooltip: 'Download CSV', icon: const Icon(Icons.file_download_outlined, color: Colors.white), onPressed: _filtered.isEmpty ? null : _exportCsv),
             IconButton(icon: const Icon(Icons.refresh, color: Colors.white), onPressed: _load),
           ],
           flexibleSpace: FlexibleSpaceBar(
