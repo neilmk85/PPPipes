@@ -328,7 +328,7 @@ class _ContractorReportsScreenState extends State<ContractorReportsScreen> {
         const SizedBox(height: 8),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Expanded(
-            child: Text(_basis(r), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5))),
+            child: Text(_basis(r), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF4B5563))),
           ),
           const SizedBox(width: 8),
           Text('${_i(r['pipes'])} pipes',
