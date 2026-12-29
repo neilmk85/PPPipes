@@ -247,7 +247,7 @@ export default function StageWiseInventoryPage() {
       </div>
 
       {/* ── Table ── */}
-      <div className="overflow-x-clip rounded-2xl border border-gray-100 shadow-sm bg-white">
+      <div className="overflow-auto max-h-[calc(100vh-1.5rem)] rounded-2xl border border-gray-100 shadow-sm bg-white">
         {isLoading ? (
           <div className="flex items-center justify-center py-24 text-gray-400">
             <Loader2 size={24} className="animate-spin mr-2" /> Loading production data…
