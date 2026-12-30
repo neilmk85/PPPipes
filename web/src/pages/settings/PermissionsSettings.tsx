@@ -3,6 +3,7 @@ import { Search, X, ToggleLeft, ToggleRight, ShieldCheck, ShieldOff, Shield, Loa
 import { PERMISSION_GROUPS } from '@/pages/staff/StaffPage'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { rolesApi } from '@/services/api'
+import { REPORT_PERMISSIONS, REPORT_KEYS, REPORTS_MARKER, expandLegacyReportPerms } from '@/config/reportPermissions'
 import toast from 'react-hot-toast'
 
 interface Role {
@@ -19,6 +20,7 @@ export default function PermissionsSettings() {
   const [search, setSearch] = useState('')
   const [groupFilter, setGroupFilter] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
+  const [tab, setTab] = useState<'all' | 'reports'>('all')
 
   const { data: rolesData, isLoading: rolesLoading } = useQuery({
     queryKey: ['roles'],
@@ -32,7 +34,7 @@ export default function PermissionsSettings() {
 
   useEffect(() => {
     if (selectedRole) {
-      setEnabled(new Set(selectedRole.permissions ?? []))
+      setEnabled(new Set(expandLegacyReportPerms(selectedRole.permissions ?? [])))
       setDirty(false)
     }
   }, [selectedRoleId, rolesData])
@@ -42,7 +44,7 @@ export default function PermissionsSettings() {
       rolesApi.update(selectedRoleId!, {
         name: selectedRole!.name,
         displayName: selectedRole!.displayName,
-        permissions: [...enabled],
+        permissions: [...new Set([...enabled, REPORTS_MARKER])],
       }),
     onSuccess: () => {
       toast.success(`Permissions saved for ${selectedRole?.displayName}`)
@@ -57,8 +59,8 @@ export default function PermissionsSettings() {
     []
   )
 
-  const enabledCount = enabled.size
-  const totalCount = allItems.length
+  const enabledCount = [...enabled].filter(k => k !== REPORTS_MARKER).length
+  const totalCount = new Set([...allItems.map(i => i.key), ...REPORT_KEYS]).size
 
   function toggle(key: string) {
     setEnabled(prev => {
@@ -81,7 +83,7 @@ export default function PermissionsSettings() {
   }
 
   function enableAll() {
-    setEnabled(new Set(allItems.map(i => i.key)))
+    setEnabled(new Set([...allItems.map(i => i.key), ...REPORT_KEYS]))
     setDirty(true)
   }
 
@@ -170,6 +172,53 @@ export default function PermissionsSettings() {
             ))}
           </div>
 
+          {/* ── Tabs ── */}
+          <div className="flex gap-1 border-b border-gray-200">
+            {([['all', 'All Permissions'], ['reports', 'Reports']] as const).map(([k, label]) => (
+              <button
+                key={k}
+                onClick={() => setTab(k)}
+                className={`px-4 py-2 text-sm font-semibold -mb-px border-b-2 transition-colors ${tab === k ? 'border-violet-600 text-violet-700' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'reports' && (
+            <div className="border border-gray-100 rounded-2xl overflow-hidden shadow-sm bg-white">
+              <label className="flex items-center gap-3 px-5 py-3.5 bg-gray-50 border-b border-gray-100 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  className="w-4 h-4 accent-violet-600"
+                  checked={REPORT_KEYS.every(k => enabled.has(k))}
+                  ref={el => { if (el) el.indeterminate = REPORT_KEYS.some(k => enabled.has(k)) && !REPORT_KEYS.every(k => enabled.has(k)) }}
+                  onChange={() => toggleGroup(REPORT_KEYS)}
+                />
+                <span className="text-sm font-bold text-gray-800">Select all reports</span>
+                <span className="text-xs text-gray-500">{REPORT_KEYS.filter(k => enabled.has(k)).length} of {REPORT_KEYS.length} selected</span>
+              </label>
+              <div className="divide-y divide-gray-50">
+                {REPORT_PERMISSIONS.map(r => (
+                  <label key={r.key} className="flex items-center gap-3 px-5 py-3 cursor-pointer hover:bg-gray-50/70">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 accent-violet-600"
+                      checked={enabled.has(r.key)}
+                      onChange={() => toggle(r.key)}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-gray-800">{r.label}</p>
+                      <p className="text-xs text-gray-500">{r.desc}</p>
+                    </div>
+                    <span className="text-[10px] font-mono text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">{r.key}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'all' && (<>
           {/* ── Toolbar ── */}
           <div className="flex items-center gap-3 flex-wrap">
             <div className="relative flex-1 min-w-[220px]">
@@ -303,6 +352,7 @@ export default function PermissionsSettings() {
               })}
             </div>
           )}
+          </>)}
 
           {/* ── Floating save bar ── */}
           {dirty && (
@@ -311,7 +361,7 @@ export default function PermissionsSettings() {
                 <p className="text-sm text-gray-600">Unsaved changes for <strong>{selectedRole.displayName || selectedRole.name}</strong></p>
                 <button
                   onClick={() => {
-                    setEnabled(new Set(selectedRole.permissions ?? []))
+                    setEnabled(new Set(expandLegacyReportPerms(selectedRole.permissions ?? [])))
                     setDirty(false)
                   }}
                   className="px-3 py-1.5 text-xs font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50"

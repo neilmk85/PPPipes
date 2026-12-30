@@ -183,6 +183,10 @@ func (s *AuthService) buildAuthResponse(user *models.User, accessToken, refreshT
 		}
 	}
 
+	if !isSuperAdmin {
+		permissions = expandLegacyReportPerms(permissions)
+	}
+
 	return &AuthResponse{
 		AccessToken:     accessToken,
 		RefreshToken:    refreshToken,
@@ -258,6 +262,9 @@ func builtInRolePermissions(role models.RoleName) []string {
 		"VIEW_INVENTORY_REPORT", "VIEW_GST_REPORT", "VIEW_PAYMENT_REPORT",
 		"VIEW_DEBTORS_REPORT", "VIEW_CREDITORS_REPORT",
 		"VIEW_DAYBOOK_REPORT", "VIEW_LEDGER_REPORT",
+		"VIEW_STOCK_STATEMENT", "VIEW_HSN_REPORT", "VIEW_TDS_REPORT",
+		"VIEW_LABOUR_REPORT", "VIEW_MAINTENANCE_REPORT", "VIEW_SCRAP_REPORT",
+		"VIEW_VEHICLES_REPORT", "VIEW_CONTRACTOR_REPORT",
 		// Administration
 		"MANAGE_STAFF", "VIEW_STAFF", "MANAGE_ROLES", "MANAGE_SETTINGS", "VIEW_ACTIVITY_LOGS",
 		"SET_OUT_OF_OFFICE",
@@ -597,4 +604,35 @@ func (s *AuthService) RefreshToken(token string) (*AuthResponse, error) {
 	}
 
 	return s.buildAuthResponse(user, accessToken, newRefreshToken), nil
+}
+
+// Reports that now have their own permission. A role that has not been saved
+// with per-report permissions yet (no marker) keeps the access it had before.
+var legacyReportPerms = [][2]string{
+	{"VIEW_INVENTORY_REPORT", "VIEW_STOCK_STATEMENT"},
+	{"VIEW_GST_REPORT", "VIEW_HSN_REPORT"},
+	{"VIEW_GST_REPORT", "VIEW_TDS_REPORT"},
+	{"VIEW_REPORTS", "VIEW_LABOUR_REPORT"},
+	{"VIEW_REPORTS", "VIEW_MAINTENANCE_REPORT"},
+	{"VIEW_REPORTS", "VIEW_SCRAP_REPORT"},
+	{"VIEW_TRANSPORT_REPORT", "VIEW_VEHICLES_REPORT"},
+	{"VIEW_PRODUCTION_REPORTS", "VIEW_CONTRACTOR_REPORT"},
+}
+
+func expandLegacyReportPerms(perms []string) []string {
+	have := make(map[string]bool, len(perms))
+	for _, p := range perms {
+		have[p] = true
+	}
+	if have["REPORTS_GRANULAR"] {
+		return perms
+	}
+	out := append([]string{}, perms...)
+	for _, pair := range legacyReportPerms {
+		if have[pair[0]] && !have[pair[1]] {
+			out = append(out, pair[1])
+			have[pair[1]] = true
+		}
+	}
+	return out
 }

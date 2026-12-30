@@ -569,11 +569,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     Builder(builder: (ctx) {
                       final perms = ref.read(authProvider).user?.cardPermissions;
                       final sysPerm = ref.read(authProvider).user?.permissions ?? [];
-                      final canDebtors   = perms == null || perms.reports.contains('debtors');
-                      final canCreditors = perms == null || perms.reports.contains('creditors');
+                      final canDebtors   = perms == null || perms.reports.contains('debtors') || sysPerm.contains('VIEW_DEBTORS_REPORT');
+                      final canCreditors = perms == null || perms.reports.contains('creditors') || sysPerm.contains('VIEW_CREDITORS_REPORT');
                       final canDaybook   = sysPerm.isEmpty || sysPerm.contains('VIEW_DAYBOOK_REPORT');
                       final canLedger    = sysPerm.isEmpty || sysPerm.contains('VIEW_LEDGER_REPORT');
-                      final canContractors = sysPerm.isEmpty || sysPerm.contains('VIEW_CONTRACTOR_COSTS');
+                      final canContractors = sysPerm.isEmpty || sysPerm.contains('VIEW_CONTRACTOR_REPORT') || sysPerm.contains('VIEW_CONTRACTOR_COSTS');
                       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         if (canDebtors)
                           _MoreReportsTile(
@@ -630,7 +630,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                 MaterialPageRoute(
                                     builder: (_) => const ContractorReportsScreen())),
                           ),
-                        if (sysPerm.isEmpty || sysPerm.contains('VIEW_INVENTORY_REPORT'))
+                        if (sysPerm.isEmpty || sysPerm.contains('VIEW_STOCK_STATEMENT'))
                           _MoreReportsTile(
                             icon: Icons.inventory_2_outlined,
                             color: const Color(0xFF6D28D9),
@@ -657,7 +657,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                             onTap: () => Navigator.push(context,
                                 MaterialPageRoute(builder: (_) => const SalesByCustomerScreen())),
                           ),
-                        if (sysPerm.isEmpty || sysPerm.contains('VIEW_REPORTS'))
+                        if (sysPerm.isEmpty || sysPerm.contains('VIEW_LABOUR_REPORT'))
                           _MoreReportsTile(
                             icon: Icons.groups_outlined,
                             color: const Color(0xFF475569),
