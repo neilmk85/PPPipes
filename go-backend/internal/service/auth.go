@@ -185,6 +185,30 @@ func (s *AuthService) buildAuthResponse(user *models.User, accessToken, refreshT
 
 	if !isSuperAdmin {
 		permissions = expandLegacyReportPerms(permissions)
+		// Installed mobile apps still check the old keys. Translate the per-report
+		// checkboxes so report access is controlled from the web, with no app build.
+		has := make(map[string]bool, len(permissions))
+		for _, p := range permissions {
+			has[p] = true
+		}
+		if has["VIEW_CONTRACTOR_REPORT"] && !has["VIEW_CONTRACTOR_COSTS"] {
+			permissions = append(permissions, "VIEW_CONTRACTOR_COSTS")
+		}
+		if cardPerms != nil {
+			hasCard := func(k string) bool {
+				for _, r := range cardPerms.Reports {
+					if r == k {
+						return true
+					}
+				}
+				return false
+			}
+			for perm, card := range map[string]string{"VIEW_DEBTORS_REPORT": "debtors", "VIEW_CREDITORS_REPORT": "creditors"} {
+				if has[perm] && !hasCard(card) {
+					cardPerms.Reports = append(cardPerms.Reports, card)
+				}
+			}
+		}
 	}
 
 	return &AuthResponse{
