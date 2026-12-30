@@ -12,6 +12,7 @@ import { coatingRatesApi, type CoatingContractorRate, businessRateConfigApi } fr
 import { taxGroupApi, rolesApi, outletApi, integrationApi, staffApi, userCardPermissionsApi, roleCardPermissionsApi } from '@/services/api'
 import { useAuthStore } from '@/store/authStore'
 import { stageVisible } from '@/config/stages'
+import { REPORT_PERMISSIONS, REPORT_KEYS, REPORTS_MARKER, expandLegacyReportPerms } from '@/config/reportPermissions'
 
 const tabs = [
   { key: 'outlet',           label: 'Factory',          icon: <Store size={13} />,          desc: 'Manage your factory details and business information' },
@@ -415,13 +416,13 @@ const CUSTOM_COLORS = [
 function RoleModal({ role, onClose, onDone }: { role: any | null; onClose: () => void; onDone: () => void }) {
   const isEdit = !!role
   const qc = useQueryClient()
-  const [modalTab, setModalTab] = useState<'system' | 'process'>('system')
+  const [modalTab, setModalTab] = useState<'system' | 'reports' | 'process'>('system')
 
   // ── Details & system permissions ──────────────────────────────────────────
   const [displayName, setDisplayName] = useState(role?.displayName ?? '')
   const [description, setDescription] = useState(role?.description ?? '')
   const [color, setColor] = useState(role?.color ?? CUSTOM_COLORS[0].value)
-  const [permissions, setPermissions] = useState<string[]>(role?.permissions ?? [])
+  const [permissions, setPermissions] = useState<string[]>(expandLegacyReportPerms(role?.permissions ?? []))
   const [noPermissions, setNoPermissions] = useState<boolean>(role ? (role.permissions ?? []).length === 0 : false)
 
   // ── Process permissions ────────────────────────────────────────────────────
@@ -455,12 +456,12 @@ function RoleModal({ role, onClose, onDone }: { role: any | null; onClose: () =>
 
   async function handleSubmit() {
     if (!displayName.trim()) { setError('Role name is required'); setModalTab('system'); return }
-    if (!noPermissions && permissions.length === 0) { setError('Select at least one permission, or check "No Specific Permissions"'); setModalTab('system'); return }
+    if (!noPermissions && permissions.filter(p => p !== REPORTS_MARKER).length === 0) { setError('Select at least one permission, or check "No Specific Permissions"'); setModalTab('system'); return }
     setError('')
     setLoading(true)
     const name = displayName.trim().toUpperCase().replace(/\s+/g, '_').replace(/[^A-Z0-9_]/g, '')
     try {
-      const payload = { name, displayName: displayName.trim(), description: description.trim(), permissions: noPermissions ? [] : permissions, color }
+      const payload = { name, displayName: displayName.trim(), description: description.trim(), permissions: noPermissions ? [] : [...new Set([...permissions, REPORTS_MARKER])], color }
       if (isEdit) {
         await rolesApi.update(role.id, payload)
       } else {
@@ -499,6 +500,10 @@ function RoleModal({ role, onClose, onDone }: { role: any | null; onClose: () =>
               className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${modalTab === 'system' ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
               System Permissions
             </button>
+            <button onClick={() => setModalTab('reports')}
+              className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${modalTab === 'reports' ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              Reports
+            </button>
             <button onClick={() => setModalTab('process')}
               className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${modalTab === 'process' ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
               Process Permissions
@@ -510,6 +515,32 @@ function RoleModal({ role, onClose, onDone }: { role: any | null; onClose: () =>
         </div>
 
         <div className="overflow-auto flex-1 px-6 py-5 space-y-5">
+
+          {/* ── Reports tab ──────────────────────────────────────────── */}
+          {modalTab === 'reports' && (
+            <div className="border border-gray-200 rounded-xl overflow-hidden">
+              <label className="flex items-center gap-3 px-4 py-3 bg-gray-50 border-b border-gray-200 cursor-pointer select-none">
+                <input type="checkbox" className="w-4 h-4 accent-violet-600"
+                  checked={REPORT_KEYS.every(k => permissions.includes(k))}
+                  ref={el => { if (el) el.indeterminate = REPORT_KEYS.some(k => permissions.includes(k)) && !REPORT_KEYS.every(k => permissions.includes(k)) }}
+                  onChange={() => selectGroup(REPORT_KEYS, !REPORT_KEYS.every(k => permissions.includes(k)))} />
+                <span className="text-sm font-semibold text-gray-800">Select all reports</span>
+                <span className="text-xs text-gray-400">{REPORT_KEYS.filter(k => permissions.includes(k)).length} of {REPORT_KEYS.length} selected</span>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2">
+                {REPORT_PERMISSIONS.map(r => (
+                  <label key={r.key} className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 border-b border-gray-100">
+                    <input type="checkbox" className="w-4 h-4 mt-0.5 accent-violet-600"
+                      checked={permissions.includes(r.key)} onChange={() => togglePermission(r.key)} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-gray-800">{r.label}</p>
+                      <p className="text-xs text-gray-500">{r.desc}</p>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* ── System tab ───────────────────────────────────────────── */}
           {modalTab === 'system' && (<>
