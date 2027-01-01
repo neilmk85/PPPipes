@@ -13,6 +13,8 @@ type VoucherType =
   | 'PURCHASE_BILL' | 'VENDOR_PAYMENT'
   | 'EXPENSE' | 'CREDIT_NOTE'
   | 'SALE_RETURN' | 'PURCHASE_RETURN' | 'VENDOR_CREDIT'
+  | 'FABRICATION' | 'FABRICATION_TESTING' | 'MOULDING' | 'SPINNING' | 'DEMOULDING'
+  | 'CURING_1' | 'CURING_2' | 'WINDING' | 'COATING' | 'FINAL_TESTING' | 'PDI' | 'LOADING'
 
 interface Entry {
   date: string
@@ -29,7 +31,7 @@ interface Entry {
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const VOUCHER_META: Record<VoucherType, { label: string; color: string; dot: string; category: 'sales' | 'purchase' | 'expense' | 'adjustment' }> = {
+const VOUCHER_META: Record<VoucherType, { label: string; color: string; dot: string; category: 'sales' | 'purchase' | 'expense' | 'adjustment' | 'production' }> = {
   INVOICE:          { label: 'Invoice',          color: 'bg-blue-100 text-blue-700 border-blue-200',    dot: 'bg-blue-500',    category: 'sales' },
   PAYMENT_RECEIVED: { label: 'Payment Received', color: 'bg-emerald-100 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500', category: 'sales' },
   CREDIT_NOTE:      { label: 'Credit Note',      color: 'bg-amber-100 text-amber-700 border-amber-200',   dot: 'bg-amber-500',   category: 'adjustment' },
@@ -39,6 +41,18 @@ const VOUCHER_META: Record<VoucherType, { label: string; color: string; dot: str
   EXPENSE:          { label: 'Expense',           color: 'bg-purple-100 text-purple-700 border-purple-200', dot: 'bg-purple-500', category: 'expense' },
   PURCHASE_RETURN:  { label: 'Purchase Return',  color: 'bg-teal-100 text-teal-700 border-teal-200',    dot: 'bg-teal-500',    category: 'adjustment' },
   VENDOR_CREDIT:    { label: 'Vendor Credit',    color: 'bg-cyan-100 text-cyan-700 border-cyan-200',    dot: 'bg-cyan-500',    category: 'adjustment' },
+  FABRICATION: { label: 'Fabrication', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  FABRICATION_TESTING: { label: 'Fab Testing', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  MOULDING: { label: 'Moulding', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  SPINNING: { label: 'Spinning', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  DEMOULDING: { label: 'Demoulding', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  CURING_1: { label: 'Curing 1', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  CURING_2: { label: 'Curing 2', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  WINDING: { label: 'Winding', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  COATING: { label: 'Coating', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  FINAL_TESTING: { label: 'Final Testing', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  PDI: { label: 'PDI', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
+  LOADING: { label: 'Loading', color: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-500', category: 'production' },
 }
 
 const ALL_TYPES = Object.keys(VOUCHER_META) as VoucherType[]

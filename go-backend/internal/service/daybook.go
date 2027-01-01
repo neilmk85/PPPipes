@@ -30,6 +30,7 @@ func NewDayBookService(db *gorm.DB) *DayBookService {
 
 func (s *DayBookService) GetEntries(outletId int, from, to time.Time) ([]DayBookEntry, error) {
 	toEnd := to.Add(24*time.Hour - time.Second)
+	fromDay, toDay := from.Format("2006-01-02"), to.Format("2006-01-02")
 
 	query := `
 SELECT voucher_type, voucher_no, party, narration,
@@ -180,6 +181,55 @@ FROM (
   JOIN suppliers s ON s.id = vc.supplier_id
   WHERE vc.outlet_id = ? AND vc.created_at BETWEEN ? AND ?
 
+  UNION ALL
+
+  -- Production: one row per stage / pipe size / day (fabrication ... curing, coating)
+  SELECT pe.stage_type,
+         CONCAT('PROD-', DATE_FORMAT(pe.entry_date, '%d%m%y'), '-', pe.stage_type),
+         CAST(COALESCE(pc.name, 'Unknown pipe') AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_general_ci,
+         CONCAT(SUM(pe.pipes_completed), ' pipes completed · ', SUM(pe.pipes_processed), ' processed · ', SUM(COALESCE(pe.pipes_rejected, 0)), ' rejected'),
+         CAST(0 AS DECIMAL(12,2)),
+         CAST(0 AS DECIMAL(12,2)),
+         'COMPLETED',
+         MAX(pe.id),
+         TIMESTAMP(pe.entry_date, TIME(MAX(pe.created_at)))
+  FROM production_entries pe
+  LEFT JOIN pipe_configs pc ON pc.id = pe.pipe_config_id
+  WHERE pe.entry_date BETWEEN ? AND ?
+  GROUP BY pe.entry_date, pe.stage_type, pe.pipe_config_id, pc.name
+
+  UNION ALL
+
+  -- PDI (pre-dispatch inspection): one row per pipe size / day
+  SELECT 'PDI',
+         CONCAT('PROD-', DATE_FORMAT(pd.date, '%d%m%y'), '-PDI'),
+         CAST(pd.pipe_name AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_general_ci,
+         CONCAT(SUM(pd.quantity), ' pipes inspected'),
+         CAST(0 AS DECIMAL(12,2)),
+         CAST(0 AS DECIMAL(12,2)),
+         'COMPLETED',
+         MAX(pd.id),
+         TIMESTAMP(pd.date, TIME(MAX(pd.created_at)))
+  FROM biz_pdis pd
+  WHERE pd.date BETWEEN ? AND ?
+  GROUP BY pd.date, pd.pipe_name
+
+  UNION ALL
+
+  -- Loading: one row per pipe size / day
+  SELECT 'LOADING',
+         CONCAT('PROD-', DATE_FORMAT(lr.date, '%d%m%y'), '-LOADING'),
+         CAST(lr.pipe_name AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_general_ci,
+         CONCAT(SUM(lr.quantity), ' pipes loaded'),
+         CAST(0 AS DECIMAL(12,2)),
+         CAST(0 AS DECIMAL(12,2)),
+         'COMPLETED',
+         MAX(lr.id),
+         TIMESTAMP(lr.date, TIME(MAX(lr.created_at)))
+  FROM biz_loading_records lr
+  WHERE lr.date BETWEEN ? AND ?
+  GROUP BY lr.date, lr.pipe_name
+
 ) t
 ORDER BY created_at DESC, ref_id DESC
 `
@@ -194,6 +244,9 @@ ORDER BY created_at DESC, ref_id DESC
 		outletId, from, toEnd,
 		outletId, from, toEnd,
 		outletId, from, toEnd,
+		fromDay, toDay,
+		fromDay, toDay,
+		fromDay, toDay,
 	}
 
 	type row struct {
