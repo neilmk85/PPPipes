@@ -119,11 +119,14 @@ func (s *ProductionEntryService) GetAll(outletID *int, stageType *models.ProdSta
 	if pipeConfigID != nil {
 		q = q.Where("pipe_config_id = ?", *pipeConfigID)
 	}
+	// entry_date is a DATE column: compare with plain YYYY-MM-DD text. Passing a
+	// time.Time gets shifted to the DB connection zone (IST, +05:30), which
+	// excluded every entry on the "from" day.
 	if from != nil {
-		q = q.Where("entry_date >= ?", *from)
+		q = q.Where("entry_date >= ?", from.Format("2006-01-02"))
 	}
 	if to != nil {
-		q = q.Where("entry_date <= ?", *to)
+		q = q.Where("entry_date <= ?", to.Format("2006-01-02"))
 	}
 	if outletID != nil {
 		// Join through production_orders
